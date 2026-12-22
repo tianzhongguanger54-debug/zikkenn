@@ -574,6 +574,34 @@ jobs:
           EOF
 
       - name: Build signed APK
+      - name: Patch preview
+        run: |
+          python3 - <<'EOF'
+          import re
+          def patch(path, pattern, new):
+              s = open(path, encoding='utf-8').read()
+              s, n = re.subn(pattern, lambda m: new, s, count=1)
+              assert n == 1, pattern
+              open(path, 'w', encoding='utf-8').write(s)
+
+          d = 'app/src/main/java/com/monsaba/cocwidget/'
+          w = d + 'CocWidget.kt'
+          patch(w, r'fun theme\(c: Context, team: List<Tata>\)', 'fun theme(c: Context, team: List<Tata>, preview: JSONObject? = null)')
+          patch(w, r'\(pick\(cfg\(c\)', '(preview ?: pick(cfg(c)')
+          patch(w, r'fun render\(c: Context, w: Float, h: Float\)', 'fun render(c: Context, w: Float, h: Float, preview: JSONObject? = null)')
+          patch(w, r'theme\(c, team\)\n', 'theme(c, team, preview)\n')
+
+          patch(d + 'MainActivity.kt', r'@JavascriptInterface fun copy\(', '''@JavascriptInterface fun preview(json: String): String = try {
+              val out = java.io.ByteArrayOutputStream()
+              render(this, 360f, 400f, JSONObject(json)).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+              "data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+            } catch (e: Exception) { "" }
+            @JavascriptInterface fun copy(''')
+
+          h = 'app/src/main/assets/settings.html'
+          patch(h, r"プレビュー<div class=\"card\".*?通常の背景画像'\}</div>", 'プレビュー<div id="pv">読み込み中…</div>')
+          patch(h, r'function (themeForm|form)\(\)\{', '''function themeForm(){setTimeout(()=>{const p=document.getElementById('pv');if(p&&D)p.innerHTML='<img style="width:100%" src="'+App.preview(JSON.stringify(D))+'">'},50);''')
+          EOF
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
