@@ -40,6 +40,7 @@ jobs:
           mkdir -p app/src/main
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
             <application android:label="CoC Widget" android:icon="@android:drawable/star_big_on">
               <activity android:name=".MainActivity" android:exported="true">
                 <intent-filter>
@@ -80,15 +81,34 @@ jobs:
             android:layout_width="match_parent" android:layout_height="match_parent"
             android:orientation="vertical" android:padding="8dp" android:background="@drawable/bg">
             <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="16sp" android:textStyle="bold" android:textColor="#33334D"/>
+            <ImageView android:id="@+id/scene" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.5" android:scaleType="fitCenter"/>
             <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-              <TextView android:id="@+id/t0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:padding="4dp" android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="#33334D" android:background="@drawable/tile"/>
-              <TextView android:id="@+id/t1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:padding="4dp" android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="#33334D" android:background="@drawable/tile"/>
-              <TextView android:id="@+id/t2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:padding="4dp" android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="#33334D" android:background="@drawable/tile"/>
+              <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:padding="3dp" android:gravity="center_vertical" android:background="@drawable/tile">
+                <ImageView android:id="@+id/i0" android:layout_width="24dp" android:layout_height="24dp"/>
+                <TextView android:id="@+id/t0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="3dp" android:textSize="10sp" android:textStyle="bold" android:textColor="#33334D"/>
+              </LinearLayout>
+              <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:padding="3dp" android:gravity="center_vertical" android:background="@drawable/tile">
+                <ImageView android:id="@+id/i1" android:layout_width="24dp" android:layout_height="24dp"/>
+                <TextView android:id="@+id/t1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="3dp" android:textSize="10sp" android:textStyle="bold" android:textColor="#33334D"/>
+              </LinearLayout>
+              <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:padding="3dp" android:gravity="center_vertical" android:background="@drawable/tile">
+                <ImageView android:id="@+id/i2" android:layout_width="24dp" android:layout_height="24dp"/>
+                <TextView android:id="@+id/t2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="3dp" android:textSize="10sp" android:textStyle="bold" android:textColor="#33334D"/>
+              </LinearLayout>
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-              <TextView android:id="@+id/t3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:padding="4dp" android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="#33334D" android:background="@drawable/tile"/>
-              <TextView android:id="@+id/t4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:padding="4dp" android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="#33334D" android:background="@drawable/tile"/>
-              <TextView android:id="@+id/t5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:padding="4dp" android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="#33334D" android:background="@drawable/tile"/>
+              <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:padding="3dp" android:gravity="center_vertical" android:background="@drawable/tile">
+                <ImageView android:id="@+id/i3" android:layout_width="24dp" android:layout_height="24dp"/>
+                <TextView android:id="@+id/t3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="3dp" android:textSize="10sp" android:textStyle="bold" android:textColor="#33334D"/>
+              </LinearLayout>
+              <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:padding="3dp" android:gravity="center_vertical" android:background="@drawable/tile">
+                <ImageView android:id="@+id/i4" android:layout_width="24dp" android:layout_height="24dp"/>
+                <TextView android:id="@+id/t4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="3dp" android:textSize="10sp" android:textStyle="bold" android:textColor="#33334D"/>
+              </LinearLayout>
+              <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:padding="3dp" android:gravity="center_vertical" android:background="@drawable/tile">
+                <ImageView android:id="@+id/i5" android:layout_width="24dp" android:layout_height="24dp"/>
+                <TextView android:id="@+id/t5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="3dp" android:textSize="10sp" android:textStyle="bold" android:textColor="#33334D"/>
+              </LinearLayout>
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="40dp">
               <TextView android:id="@+id/calc" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="3dp" android:padding="4dp" android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="#33334D" android:background="@drawable/tile"/>
@@ -108,6 +128,16 @@ jobs:
           import android.content.ComponentName
           import android.content.Context
           import android.content.Intent
+          import android.graphics.Bitmap
+          import android.graphics.BitmapFactory
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.Paint
+          import android.graphics.Rect
+          import android.graphics.RectF
+          import java.io.File
+          import java.net.HttpURLConnection
+          import java.net.URL
           import android.net.Uri
           import android.widget.RemoteViews
           import java.text.SimpleDateFormat
@@ -166,6 +196,95 @@ jobs:
             )
           }
 
+          const val SITE = "https://monsaba.com"
+          const val REPO = "https://raw.githubusercontent.com/tianzhongguanger54-debug/Clash-Of-Critters-widget-updater/main/images/"
+
+          fun fetch(context: Context, url: String): ByteArray? = try {
+            val file = File(context.cacheDir, Integer.toHexString(url.hashCode()))
+            if (file.exists()) file.readBytes() else {
+              val c = URL(url).openConnection() as HttpURLConnection
+              c.connectTimeout = 3000
+              c.readTimeout = 4000
+              c.setRequestProperty("User-Agent", "Mozilla/5.0")
+              c.setRequestProperty("Referer", "$SITE/wiki/zukan")
+              c.inputStream.use { it.readBytes() }.also { file.writeBytes(it) }
+            }
+          } catch (e: Exception) { null }
+
+          fun image(context: Context, url: String?): Bitmap? =
+            url?.let { fetch(context, it) }?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+
+          fun attr(tag: String, name: String) = Regex("""\s$name=["']([^"']*)["']""").find(tag)?.groupValues?.get(1)
+
+          fun tatari(context: Context, name: String, shiny: Boolean): Bitmap? {
+            val list = fetch(context, "$SITE/wiki/zukan")?.decodeToString() ?: return null
+            val card = Regex("""<a\b[^>]*>[\s\S]*?</a>""").findAll(list).map { it.value }
+              .firstOrNull { attr(it.substringBefore('>'), "data-jp") == name } ?: return null
+            var img = Regex("""<img\b[^>]*>""").find(card)?.value
+            if (shiny) {
+              val path = Regex("""tata/([A-Za-z0-9_-]+)""").find(card)?.groupValues?.get(1)
+              val page = path?.let { fetch(context, "$SITE/wiki/tata/$it")?.decodeToString() }
+              img = page?.let { p -> Regex("""<img\b[^>]*>""").findAll(p).map { it.value }.firstOrNull { attr(it, "alt") == "$name（ピカピカ）" } } ?: img
+            }
+            val src = img?.let { attr(it, "data-src") ?: attr(it, "src") } ?: return null
+            return image(context, URL(URL("$SITE/wiki/zukan"), src).toString())
+          }
+
+          fun scene(context: Context): Bitmap {
+            val out = Bitmap.createBitmap(900, 420, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val file = when (Calendar.getInstance(JST).get(Calendar.HOUR_OF_DAY)) {
+              in 6..9 -> "IMG_5776.png"
+              in 10..15 -> "IMG_5779.png"
+              in 16..18 -> "IMG_5780.png"
+              in 19..23 -> "IMG_5775.png"
+              else -> "IMG_5781.jpeg"
+            }
+            image(context, REPO + file)?.let {
+              val w = minOf(it.width, it.height * 900 / 420)
+              val h = w * 420 / 900
+              val x = (it.width - w) / 2
+              val y = (it.height - h) / 2
+              canvas.drawBitmap(it, Rect(x, y, x + w, y + h), Rect(0, 0, 900, 420), paint)
+            }
+            listOf("ナミアシカ" to false, "ボルザラシ" to true, "ダブザラシ" to false, "ダイドウオウ" to true)
+              .forEachIndexed { i, (name, shiny) ->
+                val left = i * 225f
+                tatari(context, name, shiny)?.let {
+                  val scale = minOf(210f / it.width, 240f / it.height)
+                  val w = it.width * scale
+                  val h = it.height * scale
+                  canvas.drawBitmap(it, null, RectF(left + 112 - w / 2, 320 - h, left + 112 + w / 2, 320f), paint)
+                }
+                paint.color = Color.argb(170, 40, 50, 60)
+                canvas.drawRoundRect(RectF(left + 12, 340f, left + 213, 390f), 18f, 18f, paint)
+                paint.color = Color.WHITE
+                paint.textSize = 27f
+                paint.textAlign = Paint.Align.CENTER
+                canvas.drawText((if (shiny) "✨" else "") + name, left + 112, 375f, paint)
+              }
+            return out
+          }
+
+          fun icons(context: Context, texts: List<String>): List<Bitmap?> {
+            val events = mapOf(
+              "ラフトレース" to "trial-raft.webp", "遺跡探索" to "torch-1.webp", "ゾンビ包囲戦" to "trial-shooter.webp",
+              "魔法の農場" to "cozyfarm.png", "釣り大会" to "fishingcontest.png", "お宝探し" to "pickaxe.png",
+              "餌付け" to "popup-food.png", "貯金箱" to "popup-piggy.png", "フェス" to "popup-feast.png", "ルーレット" to "popup-spin.png")
+            val bosses = mapOf("社長ゾンビ" to 2006, "怪魚ゾンビ" to 2002, "スターゾンビ" to 2003, "タイヤゾンビ" to 2004, "酔っぱらいゾンビ" to 2005)
+            return texts.mapIndexed { i, text ->
+              val name = text.split("\n")[1]
+              val url = when (i) {
+                2 -> REPO + "023C97CD-6D6C-40E9-9491-3AFAC2071C47.png"
+                3 -> REPO + "IMG_5760.png"
+                4 -> bosses[name]?.let { "$SITE/assets/ui-a011/$it.webp" }
+                else -> events[name]?.let { "$SITE/assets/home/events/$it" }
+              }
+              image(context, url)?.let { Bitmap.createScaledBitmap(it, 96, maxOf(1, 96 * it.height / it.width), true) }
+            }
+          }
+
           class CocWidget : AppWidgetProvider() {
             override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = draw(context, manager, ids)
 
@@ -198,6 +317,19 @@ jobs:
               val refresh = Intent(context, CocWidget::class.java).setAction("refresh")
               v.setOnClickPendingIntent(R.id.update, PendingIntent.getBroadcast(context, 0, refresh, PendingIntent.FLAG_IMMUTABLE))
               manager.updateAppWidget(ids, v)
+
+              val pending = goAsync()
+              Thread {
+                try {
+                  icons(context, tiles(now)).zip(listOf(R.id.i0, R.id.i1, R.id.i2, R.id.i3, R.id.i4, R.id.i5))
+                    .forEach { (bitmap, id) -> if (bitmap != null) v.setImageViewBitmap(id, bitmap) }
+                  manager.updateAppWidget(ids, v)
+                  v.setImageViewBitmap(R.id.scene, scene(context))
+                  manager.updateAppWidget(ids, v)
+                } finally {
+                  pending?.finish()
+                }
+              }.start()
             }
           }
           EOF
