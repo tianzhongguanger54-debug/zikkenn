@@ -575,6 +575,54 @@ jobs:
 
       - name: Build signed APK
       - name: Patch preview
+      - name: Patch tier and tiles
+        run: |
+          python3 - <<'EOF'
+          import re
+          def patch(path, pattern, new):
+              s = open(path, encoding='utf-8').read()
+              s, n = re.subn(pattern, lambda m: new, s, count=1)
+              assert n == 1, pattern
+              open(path, 'w', encoding='utf-8').write(s)
+
+          d = 'app/src/main/java/com/monsaba/cocwidget/'
+          w = d + 'CocWidget.kt'
+          patch(d + 'MainActivity.kt', r'\.put\("t", "T" \+ .*\)\)', r'''.put("t", Regex("^[0-9]+-([1-4])$").find((attr(c, "data-unit") ?: "").trim())?.let { "T" + it.groupValues[1] } ?: "")''')
+
+          patch(w, r'fun alert\(\)', r'''fun tileValue(o: JSONObject): String {
+            if (o.optString("type") == "text") return o.optString("text")
+            val start = runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).apply { timeZone = JST }.parse(o.optString("start").replace(" ", "T"))!!.time }.getOrNull() ?: return "日時を確認"
+            val now = System.currentTimeMillis()
+            if (o.optString("type") == "countdown") {
+              val head = o.optString("text").let { if (it.isEmpty()) "" else it + "\n" }
+              return head + if (start > now) left(start - now) else "終了"
+            }
+            val list = o.optString("items").split("\n").filter { it.isNotBlank() }
+            val span = (o.optDouble("hours", 0.0) * 3600000).toLong()
+            if (list.isEmpty() || span <= 0) return "設定を確認"
+            val n = Math.floorDiv(now - start, span)
+            return list[Math.floorMod(n, list.size.toLong()).toInt()] + "\n切替まで " + left(start + (n + 1) * span - now)
+          }
+
+          fun alert()''')
+
+          patch(w, r'for \(n in 0\.\.5\) \{', r'''val remote = config(c).optJSONArray("tiles").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) } }
+              val ids = (0 until order.length()).map { order.getString(it) }.filter { key -> key.toIntOrNull() in 0..5 || remote.any { it.optString("id") == key } }
+              val picked = (ids + (0..5).map { it.toString() }).distinct().take(6)
+              for (n in 0..5) {''')
+          patch(w, r'val i = if \(n < order\.length\(\)\) order\.getInt\(n\) else n', r'''val i = picked[n].toIntOrNull() ?: -1
+              val e = remote.firstOrNull { it.optString("id") == picked[n] }''')
+          patch(w, r'pics\[i\]\?\.let \{', r'''(if (e == null) pics.getOrNull(i) else image(c, e.optString("imageURL").ifEmpty { null }).also { if (it == null) text(e.optString("emoji", "⭐️"), x + 19, y + tileH / 2 + 8, 22f, 30f, ink, bold, Paint.Align.CENTER) })?.let {''')
+          patch(w, r'values\[i\]\.split\("\\n"\)', r'''(if (e == null) values[i] else e.optString("title", "タイル") + "\n" + tileValue(e)).split("\n")''')
+
+          patch('app/src/main/assets/settings.html', r'home\(\);\n</script>', r'''const remoteTiles=()=>JSON.parse(App.remote()).tiles||[];
+          function allTiles(){return TILES.map((n,i)=>[i,n]).concat(remoteTiles().map(t=>[t.id,(t.emoji||'⭐️')+' '+(t.title||'タイル')]))}
+          function tile(){page('🧩 タイル選択',`<small>6個まで。選び直すときは先に外してね。</small><div class="card">${allTiles().map((x,n)=>{const k=C.tiles.indexOf(x[0]);return `<div class="row"><span>${esc(x[1])}</span><button onclick="order(${n})">${k<0?'選ぶ':(k+1)+'番目 ✓'}</button></div>`}).join('')}</div><button class="main" onclick="fill()">タイルを保存</button>`)}
+          function order(n){const all=allTiles(),id=all[n][0];C.tiles=C.tiles.filter(v=>all.some(x=>x[0]===v));const k=C.tiles.indexOf(id);if(k>=0)C.tiles.splice(k,1);else if(C.tiles.length<6)C.tiles.push(id);tile()}
+          function fill(){TILES.forEach((x,i)=>{if(C.tiles.length<6&&!C.tiles.includes(i))C.tiles.push(i)});save();tile()}
+          home();
+          </script>''')
+          EOF
         run: |
           python3 - <<'EOF'
           import re
