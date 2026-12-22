@@ -1,0 +1,1217 @@
+name: Build APK
+on: [workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Create project
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fsSL -o app/src/main/assets/bold.ttf https://github.com/google/fonts/raw/main/ofl/mplusrounded1c/MPLUSRounded1c-ExtraBold.ttf
+          curl -fsSL -o app/src/main/assets/heavy.ttf https://github.com/google/fonts/raw/main/ofl/mplusrounded1c/MPLUSRounded1c-Black.ttf
+          mkdir -p .
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          mkdir -p .
+          cat > build.gradle <<'EOF'
+          plugins {
+            id 'com.android.application' version '8.7.3' apply false
+            id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
+          }
+          EOF
+          mkdir -p app
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+          android {
+            namespace 'com.monsaba.cocwidget'
+            compileSdk 35
+            defaultConfig { applicationId 'com.monsaba.cocwidget'; minSdk 26; targetSdk 35; versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()); versionName '0.1' }
+            signingConfigs { debug { storeFile file('release.jks'); storePassword System.getenv('KEYSTORE_PASSWORD'); keyAlias 'coc'; keyPassword System.getenv('KEYSTORE_PASSWORD') } }
+            compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+            kotlinOptions { jvmTarget = '17' }
+          }
+          EOF
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="CoC Widget" android:icon="@mipmap/ic_launcher">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+              <receiver android:name=".CocWidget" android:exported="false">
+                <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+                <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
+              </receiver>
+            </application>
+          </manifest>
+          EOF
+          mkdir -p app/src/main/res/xml
+          cat > app/src/main/res/xml/widget_info.xml <<'EOF'
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+            android:minWidth="250dp" android:minHeight="250dp" android:targetCellWidth="4" android:targetCellHeight="4"
+            android:resizeMode="horizontal|vertical" android:updatePeriodMillis="1800000"
+            android:initialLayout="@layout/widget"/>
+          EOF
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/bg.xml <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+            <gradient android:startColor="#FFFBEEDC" android:endColor="#FF8AD0D5" android:angle="315"/>
+            <corners android:radius="24dp"/>
+          </shape>
+          EOF
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/tile.xml <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+            <solid android:color="#99FFF8EA"/><stroke android:width="1dp" android:color="#5555706A"/><corners android:radius="14dp"/>
+          </shape>
+          EOF
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/assets
+          cat > app/src/main/assets/settings.html <<'EOF'
+          <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+          body{margin:0;background:#f4f5fa;color:#33334d;font-family:sans-serif}header{background:linear-gradient(135deg,#716ab3,#a39bd3);color:#fff;padding:36px 22px 24px;border-radius:0 0 26px 26px}header h1{margin:6px 0;font-size:28px}main{padding:16px}
+          .card{background:#fff;border:2px solid #e6e5f0;border-radius:18px;padding:12px;margin-bottom:12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.three{grid-template-columns:1fr 1fr 1fr;gap:8px}.three .card{text-align:center;margin:0;padding:8px 2px;font-size:12px}.three img{width:72px;height:72px;object-fit:contain}.sel{border-color:#8175c4;background:#f1eefc}
+          button{border:0;border-radius:12px;background:#efedf9;color:#6259a0;font-weight:bold;padding:10px 14px;margin:3px}.main{display:block;width:100%;padding:16px;margin:12px 0;background:linear-gradient(135deg,#756cba,#a39bd3);color:#fff;font-size:16px}.on{background:#8175c4;color:#fff}
+          input,select{box-sizing:border-box;width:100%;padding:12px;margin:4px 0;border:2px solid #e6e5f0;border-radius:12px;font-size:15px}.row{display:flex;align-items:center;gap:6px;border-bottom:1px solid #e6e5f0;padding:8px 0}.row span{flex:1;word-break:break-all}small{color:#777b99}
+          </style><header><small style="color:#ddd">MONSABA WIDGET CUSTOMIZE</small><h1>Clash Of Critters</h1>ウィジェット設定</header><main id="m"></main><script>
+          const C=JSON.parse(App.load()),$=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+          let D=null,IM=null,T=null,el='すべて',st='すべて',q='',pg=0,band=0;
+          const TILES=['メイン','課金','ゾンビラッシュ','今週のバフ','ボスラリー','メイン（予定）'];
+          const save=()=>App.save(JSON.stringify(C));
+          const page=(title,h)=>{$('m').innerHTML='<button onclick="home()">← 設定トップへ</button><h2>'+title+'</h2>'+h};
+          function home(){D=null;$('m').innerHTML='<h2>設定メニュー</h2><div class="grid">'+[['tata','🐾','タタ選択'],['msg','💬','一言メッセージ'],['link','🔗','ショートカット管理'],['tile','🧩','タイル選択'],['design','🎨','デザイン管理']].map(x=>`<div class="card" onclick="${x[0]}()"><h1>${x[1]}</h1><b>${x[2]}</b></div>`).join('')+'</div>'}
+          function tata(){if(!T)T=JSON.parse(App.list());if(D)return cond();page('🐾 タタ選択',`<small>タップするたびに 普通✓ → ピカピカ✨ → 解除</small><div class="card"><b>固定するタタリ ${C.team.length} / 4体</b><br><small>${C.team.map(k=>esc(k.replace('*','✨'))).join('・')}</small><br><button onclick="C.team=[];tata()">選択をすべて解除</button></div><div class="card"><input placeholder="タタリ名で検索…" value="${esc(q)}" onchange="q=this.value;pg=0;grid()"><div id="f"></div></div><div id="g"></div>`);grid()}
+          function grid(){const chips=(a,cur,v)=>a.map(x=>`<button class="${x==cur?'on':''}" onclick="${v}='${x}';pg=0;grid()">${x}</button>`).join('');$('f').innerHTML='属性<br>'+chips(['すべて','水','火','草','岩','雷'],el,'el')+'<br>進化段階<br>'+chips(['すべて','T1','T2','T3','T4'],st,'st');
+          const a=T.filter(t=>(el=='すべて'||t.e==el)&&(st=='すべて'||t.t==st)&&t.n.includes(q)),n=Math.max(1,Math.ceil(a.length/12));pg=Math.min(Math.max(pg,0),n-1);
+          $('g').innerHTML='<div class="grid three">'+a.slice(pg*12,pg*12+12).map(t=>{const L=D?D.tatari:C.team,k=D?t.id:t.n,b=L.includes(k+'?'),s=L.includes(k+'*'),on=b||s||L.includes(k);return `<div class="card ${on?'sel':''}" data-n="${esc(t.n)}" onclick="choose(this.dataset.n)"><img src="${esc(t.img)}"><br><b>${esc(t.n)}${b?' 両方':s?'✨':on?' ✓':''}</b><br><small>${t.e}・${t.t}</small></div>`}).join('')+`</div><div class="row"><button onclick="pg--;grid()">前へ</button><span style="text-align:center">${pg+1} / ${n} ページ・${a.length}体</span><button onclick="pg++;grid()">次へ</button></div><button class="main" onclick="D?form():save()">${D?'条件を決定':'タタ選択を保存'}</button>`}
+          function pick(n){const i=C.team.findIndex(k=>k.replace('*','')==n);if(i<0){if(C.team.length<4)C.team.push(n)}else if(C.team[i]==n)C.team[i]=n+'*';else C.team.splice(i,1);const y=scrollY;tata();scrollTo(0,y)}
+          function msg(){const a=C.msgs[band];page('💬 一言メッセージ',`<div class="card"><select onchange="band=+this.value;msg()">${['朝（6:00〜10:00）','昼（10:00〜16:00）','夕方（16:00〜19:00）','夜（19:00〜24:00）','深夜（0:00〜6:00）'].map((x,i)=>`<option value="${i}" ${i==band?'selected':''}>${x}</option>`).join('')}</select>${a.map((x,i)=>`<div class="row"><span>${esc(x)}</span><button onclick="edit(${i})">編集</button><button onclick="C.msgs[band].splice(${i},1);save();msg()">削除</button></div>`).join('')}<input id="new" placeholder="追加する文章を入力…"><button class="main" onclick="if($('new').value.trim()){C.msgs[band].push($('new').value.trim());save();msg()}">メッセージを追加</button></div>`)}
+          function edit(i){const r=document.querySelectorAll('.row')[i];r.innerHTML=`<input value="${esc(C.msgs[band][i])}"><button>OK</button>`;r.lastChild.onclick=()=>{C.msgs[band][i]=r.firstChild.value;save();msg()}}
+          let ed=-1;
+          function link(){const l=C.links[ed]||{i:'🔗',n:'',u:'https://'};page('🔗 ショートカット管理',`<small>登録数に制限はありません。表示は3つまでです。</small><div class="card">${C.links.map((x,i)=>`<div class="row">${esc(x.i)}<span><b>${esc(x.n)}</b><br><small>${esc(x.u)}</small></span><button onclick="ed=${i};link()">編集</button><button class="${x.on?'on':''}" onclick="show(${i})">${x.on?'表示':'非表示'}</button><button onclick="C.links.splice(${i},1);ed=-1;save();link()">削除</button></div>`).join('')}</div><div class="card"><b>${ed<0?'新しいショートカット':'ショートカットを編集'}</b><input id="i" value="${esc(l.i)}"><input id="n" placeholder="名前" value="${esc(l.n)}"><input id="u" value="${esc(l.u)}"><button class="main" onclick="add()">${ed<0?'ショートカットを追加':'変更を保存'}</button></div>`)}
+          const count=()=>C.links.filter(x=>x.on).length;
+          function show(i){const x=C.links[i];if(x.on||count()<3){x.on=!x.on;save();link()}}
+          function add(){const n=$('n').value.trim(),u=$('u').value.trim();if(!n||!u.includes('://'))return;const x={i:$('i').value,n,u,on:ed<0?count()<3:C.links[ed].on};ed<0?C.links.push(x):C.links[ed]=x;ed=-1;save();link()}
+          function tile(){page('🧩 タイル選択',`<small>タップした順に並びます。足りない分は標準タイルが入ります。</small><div class="card">${TILES.map((x,i)=>{const k=C.tiles.indexOf(i);return `<div class="row"><span>${x}</span><button onclick="order(${i})">${k<0?'選ぶ':(k+1)+'番目 ✓'}</button></div>`}).join('')}</div><button class="main" onclick="fill()">タイルを保存</button>`)}
+          function order(i){const k=C.tiles.indexOf(i);k<0?C.tiles.push(i):C.tiles.splice(k,1);tile()}
+          function fill(){TILES.forEach((x,i)=>{if(!C.tiles.includes(i))C.tiles.push(i)});save();tile()}
+          function cond(){$('m').innerHTML=`<button onclick="form()">← デザインに戻る</button><h2>条件のタタリ</h2><small>普通✓ → ピカピカ✨ → 両方 → 解除</small><div class="card"><input placeholder="タタリ名で検索…" value="${esc(q)}" onchange="q=this.value;pg=0;grid()"><div id="f"></div></div><div id="g"></div>`;grid()}
+          function choose(n){if(!D)return pick(n);const id=T.find(t=>t.n==n).id,L=D.tatari,i=L.findIndex(k=>k.replace(/[*?]$/,'')==id);if(i<0)L.push(id);else if(L[i]==id)L[i]=id+'*';else if(L[i]==id+'*')L[i]=id+'?';else L.splice(i,1);const y=scrollY;cond();scrollTo(0,y)}
+          function design(){D=null;C.themes=C.themes||[];page('🎨 デザイン管理',`<div class="card">${C.themes.map((t,i)=>`<div class="row"><span>${esc(t.name)}</span><button onclick="D=JSON.parse(JSON.stringify(C.themes[${i}]));form()">編集</button><button onclick="C.themes.splice(${i},1);save();design()">削除</button></div>`).join('')||'追加デザインはまだありません'}</div><button class="main" onclick="D={id:'theme-'+Date.now(),name:'',color1:'#d5f0f1',color2:'#cde8d7',imageURL:'',tatari:[],counts:[]};form()">新しいデザインを追加</button><button class="main" onclick="App.copy(JSON.stringify({themes:C.themes,tiles:JSON.parse(App.remote()).tiles||[]},null,2))">配信用JSONをコピー</button><button onclick="gallery(false)">配布画像一覧</button><h3>GitHubで配信中</h3><div class="card">${(JSON.parse(App.remote()).themes||[]).map(t=>`<div class="row"><span>${esc(t.name||'追加デザイン')}</span></div>`).join('')||'なし'}</div>`)}
+          const SW=['#d5f0f1','#cde8d7','#fce5d6','#e8ddf5','#f5c7a8','#bde8e8','#20264d','#392c60'];
+          function form(){const color=k=>`<input value="${esc(D[k])}" onchange="D.${k}=this.value;form()"><div>${SW.map(c=>`<button style="background:${c};width:30px;height:30px" onclick="D.${k}='${c}';form()"></button>`).join('')}</div>`;page('デザインを編集',`<div class="card">名前<input value="${esc(D.name)}" onchange="D.name=this.value">背景色1${color('color1')}背景色2${color('color2')}背景画像のURL<input value="${esc(D.imageURL)}" onchange="D.imageURL=this.value.trim();form()"><button onclick="gallery(true)">配布画像から選ぶ</button><br>条件：${D.tatari.length}体選択<br><button onclick="tata()">タタリを選ぶ</button><br>反映する体数（未選択なら最大数）<br>${[1,2,3,4].map(n=>`<button class="${D.counts.includes(n)?'on':''}" onclick="D.counts.includes(${n})?D.counts.splice(D.counts.indexOf(${n}),1):D.counts.push(${n});form()">${n}体</button>`).join('')}</div>プレビュー<div class="card" style="background:linear-gradient(135deg,${esc(D.color1)},${esc(D.color2)})">${D.imageURL?`<img style="width:100%;border-radius:14px" src="${esc(D.imageURL)}">`:'通常の背景画像'}</div><button class="main" onclick="keep()">このデザインを保存</button>`)}
+          function keep(){if(!D.tatari.length){$('m').insertAdjacentHTML('beforeend','<b>条件のタタリを1体以上選んでね</b>');return}D.name=D.name||'追加デザイン';const i=C.themes.findIndex(t=>t.id==D.id);i<0?C.themes.push(D):C.themes[i]=D;save();design()}
+          function gallery(sel){IM=IM&&IM.length?IM:JSON.parse(App.images());$('m').innerHTML=`<button onclick="${sel?'form()':'design()'}">← 戻る</button><h2>配布画像一覧</h2>${IM.length?'':'取得できませんでした。時間をおいて試してね。'}`+IM.map((u,i)=>`<div class="card"><img loading="lazy" style="width:100%" src="${esc(u)}"><br><button onclick="App.copy(IM[${i}])">URLをコピー</button>${sel?`<button onclick="D.imageURL=IM[${i}];form()">この画像を使う</button>`:''}</div>`).join('')}
+          home();
+          </script>
+          EOF
+          sed -i 's/\bform()/themeForm()/g' app/src/main/assets/settings.html
+          cat > app/src/main/assets/palettes.json <<'EOF'
+          {"time":[{"name":"朝","campName":"☕️ 朝のキャンプ","text":"#493C52","sub":"#66566B","border":"#F2B9A6","badge":"#D9AFAF","widget":["#FCE5D6","#E8DDF5"],"cards":[["#FFF2E6","#F7D8D2"],["#F8E9F4","#E8DDF5"],["#FFF0D8","#F5D8C7"],["#EDE5F8","#F8E2E8"],["#E4F3F2","#CDE8E5"],["#FCE9D8","#F2D0B8"]]},{"name":"昼","campName":"🍽 昼のキャンプ","text":"#263F4C","sub":"#526C73","border":"#9DD8D0","badge":"#83BDB5","widget":["#D5F0F1","#CDE8D7"],"cards":[["#E5F7F8","#CDEBEA"],["#E4F5E9","#CBE7D6"],["#E4EFFB","#D4E9F0"],["#E7F4E8","#D6EADB"],["#F9EBD8","#F0D9B9"],["#F2E4F6","#E2D2ED"]]},{"name":"夕","campName":"🏕 夕のキャンプ","text":"#513B4B","sub":"#765766","border":"#E9A18F","badge":"#C98572","widget":["#F5C7A8","#D9B9DC"],"cards":[["#FFE0C8","#F3C2B5"],["#F6D7DC","#DCC6E8"],["#FFE1C2","#E9C5D5"],["#E8D4ED","#F5C9BC"],["#D9E9E7","#C5DCD9"],["#F6E1C9","#EAC8B9"]]},{"name":"夜","campName":"🎉 夜のキャンプ","text":"#FFFFFF","sub":"#D9D7F0","border":"#887DC5","badge":"#514477","widget":["#20264D","#392C60"],"cards":[["#343B70","#514477"],["#3A416F","#51416C"],["#354C70","#493D69"],["#493D70","#653E69"],["#31565C","#3E6468"],["#62445D","#754B62"]]},{"name":"深夜","campName":"💤 深夜のキャンプ","text":"#E8ECFF","sub":"#AEBBE8","border":"#53649B","badge":"#29345F","widget":["#0B1028","#171D3D"],"cards":[["#202B50","#29345F"],["#252B4D","#34345E"],["#1D3652","#294365"],["#30294F","#44335F"],["#1C414B","#28535A"],["#40304F","#55375E"]]}],"attr":{"火":{"morning":{"text":"#56352F","sub":"#795044","border":"#D98B62","widget":["#F8D9B8","#F4B982"],"badge":"#D98759","cards":[["#FFE8D0","#F7CBA7"],["#F9DCC7","#EFB89B"],["#FFF0D5","#F4D0A0"],["#F5D9C2","#E9B18C"],["#F8E4D4","#E8C0A5"],["#FCEBD9","#F1C7A1"]]},"day":{"text":"#4D3028","sub":"#765043","border":"#D47B42","widget":["#F6D0A0","#EBA45F"],"badge":"#C96D36","cards":[["#FFE5BD","#F7BC7C"],["#F9D5A6","#EFA66C"],["#FFF0D0","#F3C58D"],["#F6D9B5","#E9A978"],["#F9E1C1","#E9B98A"],["#FBEAD0","#E8B17A"]]},"evening":{"text":"#4B2E2B","sub":"#76504A","border":"#C86D4E","widget":["#EFC1A5","#D98461"],"badge":"#B85B45","cards":[["#F9D0B5","#E9A07D"],["#F4C1B1","#D98270"],["#FBE0BD","#E9A66F"],["#EBC0B1","#D98C83"],["#F2D5C2","#DFA58C"],["#F6D7B8","#D98B61"]]},"night":{"text":"#FFF0E5","sub":"#E9B9A3","border":"#A94E3F","widget":["#482A32","#67313A"],"badge":"#9B4B3B","cards":[["#754047","#9B5144"],["#653A45","#8A4B4B"],["#744334","#A45A3E"],["#583747","#82455A"],["#4A5554","#55766B"],["#75433B","#A65A43"]]},"midnight":{"text":"#F4E8E3","sub":"#C9A9A3","border":"#744B50","widget":["#201D2D","#392635"],"badge":"#684047","cards":[["#352A3B","#59404A"],["#3C2B3B","#64404A"],["#45313A","#70483F"],["#302B43","#51405A"],["#263D42","#3C5B58"],["#4C303A","#75434A"]]}},"水":{"morning":{"text":"#294B5A","sub":"#557C86","border":"#83B9C2","widget":["#D7F0F0","#8FCBD0"],"badge":"#5D9EAC","cards":[["#E4F7F5","#B9E2E2"],["#D9F0F4","#A9D7E2"],["#E9F5F7","#C2E2EA"],["#D7ECEB","#A9D4D5"],["#E4F4EF","#B9DED3"],["#E5F0F8","#B8D4E8"]]},"day":{"text":"#214653","sub":"#4B7180","border":"#56A8B5","widget":["#BDE8E8","#61B9C3"],"badge":"#398B9C","cards":[["#D7F5F2","#A3DCD9"],["#D2EFF5","#9DD2E2"],["#E1F4F8","#B6DDE8"],["#D4F0E8","#A6D8C9"],["#E4F2F2","#BBDDDD"],["#D9EAF4","#AFCFE4"]]},"evening":{"text":"#344B5B","sub":"#617D89","border":"#699AA5","widget":["#C6DDE2","#7EADB8"],"badge":"#527E91","cards":[["#DCECF0","#B1D0D9"],["#D8E7F1","#B1C9DD"],["#E7E9F1","#C9CDE0"],["#D4E8E8","#A9D0D0"],["#DCEDE7","#B7D8CD"],["#E5E5F0","#C5C7DE"]]},"night":{"text":"#EAF5FA","sub":"#B8D5E5","border":"#4D7898","widget":["#1C344C","#294E69"],"badge":"#477E99","cards":[["#294B63","#3D7185"],["#263F5C","#3E6480"],["#2D526B","#4B8092"],["#343F66","#4E5E83"],["#245B60","#397C7B"],["#3B4F72","#5B7190"]]},"midnight":{"text":"#E3F0F8","sub":"#A9C8DF","border":"#355C7A","widget":["#101D34","#1D3550"],"badge":"#345D78","cards":[["#1A304A","#294C66"],["#1B3651","#2D5A72"],["#203B55","#365E76"],["#282D50","#3C416B"],["#19434B","#28616A"],["#303A5A","#4B5878"]]}},"草":{"morning":{"text":"#35513A","sub":"#64815C","border":"#9DBB78","widget":["#E7F0C9","#B8D49A"],"badge":"#7EAA70","cards":[["#F0F5D9","#D4E5B5"],["#E4F1D5","#C1DFAE"],["#F6F0D4","#E3D9A8"],["#E1EEDB","#BFD8B9"],["#E3F2E8","#B9DED0"],["#F2EBD5","#DCCB9E"]]},"day":{"text":"#284A36","sub":"#55785A","border":"#77A96E","widget":["#CFE9B9","#8FBE7D"],"badge":"#5C965F","cards":[["#DDF1C8","#B6D99B"],["#D1EBCB","#A9D5A8"],["#EEF0C8","#D7D99C"],["#D3E9D7","#A9D0B2"],["#D4EFE3","#A8D8C6"],["#E8EACB","#C9D19B"]]},"evening":{"text":"#3F4D3D","sub":"#71805D","border":"#A2A66A","widget":["#E3D9B2","#B8B47C"],"badge":"#8C9564","cards":[["#F0E4C5","#D8C99A"],["#E7D9B9","#C9C39A"],["#F3E2B7","#D9B77D"],["#D9DDBF","#B9C49B"],["#D5E5D3","#B0CEB8"],["#EAD9C1","#D1B28E"]]},"night":{"text":"#EDF3D9","sub":"#B8C9A6","border":"#617C5A","widget":["#1C342B","#2B4B37"],"badge":"#4D704B","cards":[["#2B4935","#41654A"],["#304E3C","#4C7253"],["#3F4E35","#65704A"],["#293F3B","#41635A"],["#244B4B","#36706B"],["#4B4B35","#6D6948"]]},"midnight":{"text":"#E6F0E0","sub":"#AFC6B0","border":"#48664F","widget":["#14251F","#20382B"],"badge":"#3D614A","cards":[["#20372C","#315340"],["#263E31","#3C6149"],["#394331","#596344"],["#243B39","#385B53"],["#1F4543","#30645E"],["#3A4433","#59684A"]]}},"岩":{"morning":{"text":"#594634","sub":"#816B4E","border":"#C1A16D","widget":["#F1E1BF","#D6B77D"],"badge":"#A98853","cards":[["#F8EACD","#E5D0A2"],["#F0DFC0","#D9C094"],["#F7E7C6","#E7C68C"],["#E9DFC9","#D1C2A1"],["#E5E8D7","#C8D2B4"],["#F4E2C6","#DCC09A"]]},"day":{"text":"#4C3D2D","sub":"#78634A","border":"#AE8C54","widget":["#E8D4A5","#C5A05C"],"badge":"#987541","cards":[["#F2E1B4","#DCC28A"],["#EAD8B5","#D0B17C"],["#F5E7C2","#E0C27F"],["#E4D8C0","#CDBA96"],["#E1E4D1","#BEC9AC"],["#EBD8B7","#D4B083"]]},"evening":{"text":"#514034","sub":"#80634B","border":"#B98257","widget":["#E5C3A0","#C9966B"],"badge":"#986B4B","cards":[["#F0D2B0","#D9A77E"],["#E9C8B0","#D19B83"],["#F3D6AD","#DCA875"],["#E4CBB6","#C9A28A"],["#DCE0D0","#B8C3A7"],["#EBD0B1","#CE9B6D"]]},"night":{"text":"#F3E9D8","sub":"#C8B49A","border":"#8C704F","widget":["#302A28","#494039"],"badge":"#70583F","cards":[["#493B31","#66523E"],["#514033","#765C43"],["#5A4632","#826345"],["#40383A","#625052"],["#344745","#4B6259"],["#5B4435","#806044"]]},"midnight":{"text":"#E8E0D2","sub":"#B9AA96","border":"#6E5A45","widget":["#1E1C1B","#302B26"],"badge":"#514333","cards":[["#302A25","#4B4034"],["#383027","#594735"],["#403427","#66503A"],["#302D30","#4A4247"],["#293C3B","#405752"],["#49372B","#6B5039"]]}},"雷":{"morning":{"text":"#4A4566","sub":"#77749A","border":"#B0A5D8","widget":["#E8E4FA","#BDB5E9"],"badge":"#8E85C7","cards":[["#F0EDFF","#D8D1F5"],["#E5E8FC","#C8D3F0"],["#F7E9F8","#E5CFF0"],["#E6E0F8","#CFC5EB"],["#E0F1F3","#BBDDE0"],["#F4E7F5","#DCC9E9"]]},"day":{"text":"#3D4567","sub":"#697B9B","border":"#829BD0","widget":["#D6E5FA","#9FBCEB"],"badge":"#6F8FC7","cards":[["#E2ECFF","#BDD3F5"],["#DCEBFA","#B5D9EC"],["#E8E5FC","#C9C9F0"],["#DDE2F8","#BFC9EB"],["#D7F0F1","#B1DEDF"],["#EDE4FA","#D2C6ED"]]},"evening":{"text":"#49425F","sub":"#776C91","border":"#A69BC8","widget":["#DDD4F0","#B5A6D5"],"badge":"#8875B2","cards":[["#E9DFF5","#CDBDE5"],["#DDE2F3","#BAC8E5"],["#F0DDF0","#D8BBDD"],["#D8D9EF","#B8BCE0"],["#D4E9E9","#AED2D4"],["#EADCF0","#CDB8DE"]]},"night":{"text":"#F0EEFF","sub":"#C2C2E8","border":"#7774B5","widget":["#202342","#343765"],"badge":"#5B5D9B","cards":[["#34375F","#4C5790"],["#2D4568","#466B96"],["#453A70","#66518F"],["#39345F","#5B4E85"],["#244F5A","#397681"],["#4C3C6C","#70558E"]]},"midnight":{"text":"#E9E8FF","sub":"#B7B8E3","border":"#5E609D","widget":["#11152C","#202747"],"badge":"#3C4C82","cards":[["#1D2544","#303D68"],["#1E304C","#315575"],["#2D2852","#494176"],["#282647","#45406D"],["#183C48","#2B5A6A"],["#343052","#514A7A"]]}}}}
+          EOF
+          cat > app/src/main/res/layout/widget.xml <<'EOF'
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+          <ImageView android:id="@+id/img" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:layout_gravity="bottom" android:layout_marginBottom="18dp" android:paddingLeft="8dp" android:paddingRight="8dp"><TextView android:id="@+id/b0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/><TextView android:id="@+id/b1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/><TextView android:id="@+id/b2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/><TextView android:id="@+id/b3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/><TextView android:id="@+id/b4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/></LinearLayout>
+          </FrameLayout>
+          EOF
+          mkdir -p app/src/main/java/com/monsaba/cocwidget
+          cat > app/src/main/java/com/monsaba/cocwidget/CocWidget.kt <<'EOF'
+          package com.monsaba.cocwidget
+
+          import android.app.AlarmManager
+          import android.app.PendingIntent
+          import android.appwidget.AppWidgetManager
+          import android.appwidget.AppWidgetProvider
+          import android.content.ComponentName
+          import android.content.Context
+          import android.content.Intent
+          import android.graphics.*
+          import android.net.Uri
+          import android.os.Bundle
+          import android.widget.RemoteViews
+          import java.io.File
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.text.SimpleDateFormat
+          import java.util.Calendar
+          import java.util.Locale
+          import java.util.TimeZone
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          const val DAY = 86400000L
+          val JST: TimeZone = TimeZone.getTimeZone("Asia/Tokyo")
+
+          fun jst(y: Int, m: Int, d: Int, h: Int): Long =
+            Calendar.getInstance(JST).apply { clear(); set(y, m - 1, d, h, 0) }.timeInMillis
+
+          fun left(ms: Long): String {
+            if (ms <= 0) return "まもなく"
+            val d = ms / DAY
+            val h = ms % DAY / 3600000
+            val m = ms % 3600000 / 60000
+            return if (d > 0) "あと${d}日${h}時間" else "あと${h}時間${m}分"
+          }
+
+          fun tiles(now: Long): List<String> {
+            val main = listOf("ラフトレース", "遺跡探索", "ゾンビ包囲戦", "魔法の農場", "釣り大会", "お宝探し")
+            val paid = listOf("餌付け", "貯金箱", "フェス", "ルーレット")
+            val buff = listOf("弁当2倍・与ダメージ増加", "ピカピカ2倍・ボスダメージ増加", "餌付け2倍・ドリンク割引")
+            val boss = listOf("社長ゾンビ", "怪魚ゾンビ", "スターゾンビ", "タイヤゾンビ", "酔っぱらいゾンビ")
+
+            val ma = jst(2026, 12, 14, 9)
+            val mc = Math.floorDiv(now - ma, 3 * DAY)
+            val mi = Math.floorMod(5 + mc, 6L).toInt()
+            val mainLeft = left(ma + (mc + 1) * 3 * DAY - now)
+
+            val pa = jst(2026, 12, 15, 9)
+            val pc = Math.floorDiv(now - pa, 3 * DAY)
+            val paidLeft = left(pa + (pc + 1) * 3 * DAY - now)
+
+            val week = Math.floorDiv(now - jst(2026, 12, 14, 0), 7 * DAY)
+
+            val ba = jst(2026, 12, 2, 9)
+            val bc = Math.floorDiv(now - ba, 2 * DAY)
+            val bossLeft = left(ba + (bc + 1) * 2 * DAY - now)
+
+            // ゾンビラッシュ: 2時から4時間おき、3時間開催
+            val step = 4 * 3600000L
+            val since = Math.floorMod(now - jst(2026, 12, 14, 2), step)
+            val open = 3 * 3600000L
+            val rush = if (since < open) "開催中\n終了まで ${left(open - since)}" else "次回開催\n開始まで ${left(step - since)}"
+
+            return listOf(
+              "メイン\n${main[mi]}\n終了まで $mainLeft",
+              "課金\n${paid[Math.floorMod(pc, 4L).toInt()]}\n終了まで $paidLeft",
+              "ゾンビラッシュ\n$rush",
+              "今週のバフ\n${buff[Math.floorMod(week, 3L).toInt()]}",
+              "ボスラリー\n交代まで\n$bossLeft\n${boss[Math.floorMod(bc, 5L).toInt()]}",
+              "メイン(予定)\n${main[(mi + 1) % 6]}\n$mainLeft"
+            )
+          }
+
+          const val SITE = "https://monsaba.com"
+          const val REPO = "https://raw.githubusercontent.com/tianzhongguanger54-debug/Clash-Of-Critters-widget-updater/main/images/"
+
+          fun fetch(context: Context, url: String): ByteArray? = try {
+            val file = File(context.cacheDir, Integer.toHexString(url.hashCode()))
+            if (file.exists()) file.readBytes() else {
+              val c = URL(url).openConnection() as HttpURLConnection
+              c.connectTimeout = 3000
+              c.readTimeout = 4000
+              c.setRequestProperty("User-Agent", "Mozilla/5.0")
+              c.setRequestProperty("Referer", "$SITE/wiki/zukan")
+              c.inputStream.use { it.readBytes() }.also { file.writeBytes(it) }
+            }
+          } catch (e: Exception) { null }
+
+          fun image(context: Context, url: String?): Bitmap? =
+            url?.let { fetch(context, it) }?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+
+          fun attr(tag: String, name: String) = Regex("""\s$name=["']([^"']*)["']""").find(tag)?.groupValues?.get(1)
+
+          fun tatari(context: Context, name: String, shiny: Boolean): Bitmap? {
+            val list = fetch(context, "$SITE/wiki/zukan")?.decodeToString() ?: return null
+            val card = Regex("""<a\b[^>]*>[\s\S]*?</a>""").findAll(list).map { it.value }
+              .firstOrNull { attr(it.substringBefore('>'), "data-jp") == name } ?: return null
+            var img = Regex("""<img\b[^>]*>""").find(card)?.value
+            if (shiny) {
+              val path = Regex("""tata/([A-Za-z0-9_-]+)""").find(card)?.groupValues?.get(1)
+              val page = path?.let { fetch(context, "$SITE/wiki/tata/$it")?.decodeToString() }
+              img = page?.let { p -> Regex("""<img\b[^>]*>""").findAll(p).map { it.value }.firstOrNull { attr(it, "alt") == "$name（ピカピカ）" } } ?: img
+            }
+            val src = img?.let { attr(it, "data-src") ?: attr(it, "src") } ?: return null
+            return image(context, URL(URL("$SITE/wiki/zukan"), src).toString())
+          }
+
+          fun icons(context: Context, texts: List<String>): List<Bitmap?> {
+            val events = mapOf(
+              "ラフトレース" to "trial-raft.webp", "遺跡探索" to "torch-1.webp", "ゾンビ包囲戦" to "trial-shooter.webp",
+              "魔法の農場" to "cozyfarm.png", "釣り大会" to "fishingcontest.png", "お宝探し" to "pickaxe.png",
+              "餌付け" to "popup-food.png", "貯金箱" to "popup-piggy.png", "フェス" to "popup-feast.png", "ルーレット" to "popup-spin.png")
+            val bosses = mapOf("社長ゾンビ" to 2006, "怪魚ゾンビ" to 2002, "スターゾンビ" to 2003, "タイヤゾンビ" to 2004, "酔っぱらいゾンビ" to 2005)
+            return texts.mapIndexed { i, text ->
+              val name = if (i == 4) text.substringAfterLast("\n") else text.split("\n")[1]
+              val url = when (i) {
+                2 -> REPO + "023C97CD-6D6C-40E9-9491-3AFAC2071C47.png"
+                3 -> REPO + "IMG_5760.png"
+                4 -> bosses[name]?.let { "$SITE/assets/ui-a011/$it.webp" }
+                else -> events[name]?.let { "$SITE/assets/home/events/$it" }
+              }
+              image(context, url)?.let { Bitmap.createScaledBitmap(it, 96, maxOf(1, 96 * it.height / it.width), true) }
+            }
+          }
+
+          val MESSAGES = listOf("おはよう！今日も頑張ろう！\n朝ごはんは食べた？", "お昼休みだ〜！\nちょっとひと休み♪", "今日もお疲れさま！\n夕焼けがきれいだね", "今夜も楽しもう！\n夜はこれからだよ！", "そろそろ寝る時間だよ\nいい夢を見てね♪")
+          val SHORTCUTS = listOf("計算" to "$SITE/tools/pinball-planner", "図鑑" to "$SITE/wiki/zukan", "ツール" to "$SITE/tools/")
+          val NAMES = listOf("ナミアシカ", "ボルザラシ", "ダブザラシ", "ダイドウオウ")
+
+          fun prefs(c: Context) = c.getSharedPreferences("s", 0)
+          fun hour() = Calendar.getInstance(JST).get(Calendar.HOUR_OF_DAY)
+          fun band() = when (hour()) { in 6..9 -> 0; in 10..15 -> 1; in 16..18 -> 2; in 19..23 -> 3; else -> 4 }
+
+          fun alert(): String? {
+            val c = Calendar.getInstance(JST)
+            val t = hour() * 60 + c.get(Calendar.MINUTE)
+            val end = Math.floorMod(c.timeInMillis - jst(2026, 12, 14, 9), 3 * DAY) >= 3 * DAY - 3600000
+            val ev = if (end) "イベント・" else ""
+            if (t in 480 until 525) return "⚠️${ev}ボスラリー・デイリー・餌やり 9:00まで"
+            if (t in 525 until 540) return "⚠️${ev}ゾンラ・ボスラリー・デイリー・餌やり 9:00まで"
+            return listOf(1, 5, 13, 17, 21).firstOrNull { t in (it * 60 - 15) until it * 60 }?.let { "⚠️ゾンラ $it:00まで" }
+          }
+
+          class Tata(val id: String, val name: String, val element: String, val shiny: Boolean)
+
+          fun cards(c: Context): List<String> = fetch(c, "$SITE/wiki/zukan")?.decodeToString()
+            ?.let { h -> Regex("""<a\b[^>]*>[\s\S]*?</a>""").findAll(h).map { it.value }.filter { "data-jp=" in it }.toList() } ?: emptyList()
+
+          fun cfg(c: Context): JSONObject {
+            val o = JSONObject(prefs(c).getString("cfg", "{}")!!)
+            if (!o.has("team")) o.put("team", JSONArray(NAMES.mapIndexed { i, n -> if (i % 2 == 1) "$n*" else n }))
+            if (!o.has("msgs")) o.put("msgs", JSONArray(MESSAGES.map { JSONArray(it.split("\n")) }))
+            if (!o.has("links")) o.put("links", JSONArray((SHORTCUTS + listOf("攻略" to "$SITE/wiki/", "イベント" to "$SITE/wiki/guide"))
+              .mapIndexed { i, l -> JSONObject().put("i", listOf("🧮", "📖", "🧰", "🗺️", "📅")[i]).put("n", l.first).put("u", l.second).put("on", i < 3) }))
+            if (!o.has("tiles")) o.put("tiles", JSONArray((0..5).toList()))
+            return o
+          }
+
+          fun links(c: Context): List<JSONObject> = cfg(c).getJSONArray("links").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optBoolean("on") }.take(3) }
+
+          fun four(c: Context): List<Tata> {
+            val all = cards(c)
+            val team = cfg(c).getJSONArray("team")
+            return (0..3).map { i ->
+              val key = if (i < team.length()) team.getString(i) else ""
+              val name = key.removeSuffix("*").ifEmpty { all.randomOrNull()?.let { attr(it, "data-jp") } ?: NAMES[i] }
+              val card = all.firstOrNull { attr(it, "data-jp") == name } ?: ""
+              Tata(attr(card, "data-slug") ?: "", name, attr(card, "data-el") ?: "", key.endsWith("*"))
+            }
+          }
+
+          fun trim(b: Bitmap): Rect {
+            val r = Rect(b.width, b.height, 0, 0)
+            for (y in 0 until b.height) for (x in 0 until b.width) if (Color.alpha(b.getPixel(x, y)) > 20) r.set(minOf(r.left, x), minOf(r.top, y), maxOf(r.right, x + 1), maxOf(r.bottom, y + 1))
+            return if (r.isEmpty) Rect(0, 0, b.width, b.height) else r
+          }
+          class Theme(val name: String, val url: String, val pal: JSONObject)
+
+          const val RAW = "https://raw.githubusercontent.com/tianzhongguanger54-debug/Clash-Of-Critters-widget-updater/main/"
+
+          fun config(c: Context): JSONObject {
+            val url = RAW + "config.json"
+            val cache = File(c.cacheDir, Integer.toHexString(url.hashCode()))
+            val old = if (cache.exists()) cache.readText() else "{}"
+            if (System.currentTimeMillis() - cache.lastModified() > 600000) cache.delete()
+            return try { JSONObject(fetch(c, url)!!.decodeToString()) } catch (e: Exception) { JSONObject(old).also { if (old != "{}") cache.writeText(old) } }
+          }
+
+          fun mix(a: String, b: String, r: Float): String = "#" + listOf(1, 3, 5).joinToString("") {
+            "%02x".format(Math.round(a.substring(it, it + 2).toInt(16) * (1 - r) + b.substring(it, it + 2).toInt(16) * r))
+          }
+
+          fun custom(t: JSONObject): JSONObject {
+            val hex = Regex("#[0-9a-fA-F]{6}")
+            val c1 = t.optString("color1").takeIf { hex.matches(it) } ?: "#d5f0f1"
+            val c2 = t.optString("color2").takeIf { hex.matches(it) } ?: c1
+            val m = mix(c1, c2, 0.5f)
+            val dark = Color.red(Color.parseColor(m)) * 0.299 + Color.green(Color.parseColor(m)) * 0.587 + Color.blue(Color.parseColor(m)) * 0.114 < 140
+            val base = if (dark) "#000000" else "#ffffff"
+            val card = JSONArray(listOf(mix(c1, base, 0.35f), mix(c2, base, 0.35f)))
+            return JSONObject().put("text", if (dark) "#FFFFFF" else "#30344D").put("sub", if (dark) "#E0E0F0" else "#555A70")
+              .put("badge", mix(m, "#000000", 0.35f)).put("widget", JSONArray(listOf(c1, c2))).put("cards", JSONArray(List(6) { card }))
+          }
+
+          fun pick(list: JSONArray?, team: List<Tata>): JSONObject? {
+            var best: JSONObject? = null
+            var score = 0
+            for (i in 0 until (list?.length() ?: 0)) {
+              val t = list!!.optJSONObject(i) ?: continue
+              val ids = t.optJSONArray("tatari") ?: continue
+              val set = (0 until ids.length()).map { ids.getString(it) }.toSet()
+              val hits = team.count { it.id + "?" in set || it.id + (if (it.shiny) "*" else "") in set }
+              val max = minOf(set.size, 4)
+              val arr = t.optJSONArray("counts")
+              val counts = (0 until (arr?.length() ?: 0)).map { arr!!.getInt(it) }.filter { it <= max }.ifEmpty { listOf(max) }
+              if (hits > score && hits in counts) { score = hits; best = t }
+            }
+            return best
+          }
+
+          fun theme(c: Context, team: List<Tata>): Theme {
+            val p = JSONObject(c.assets.open("palettes.json").reader().readText())
+            val el = team.map { it.element }.distinct().singleOrNull()
+            val names = mapOf("火" to "灼熱の溶岩湖", "水" to "潮騒のビーチ", "草" to "木漏れ日草原", "岩" to "琥珀色の荒野", "雷" to "陽だまり雲海")
+            val images = mapOf(
+              "火" to "09659CF9-490C-4F19-ADA6-1C4D6763D5EA 3703E71C-2DCC-4F74-AE99-E9F9AFEDA380 C80EB9A6-0146-40AF-8B4A-97710B703558 683479ED-C3EA-4B11-9F00-E153A11F9358 85B55046-7A23-489B-9CA2-069931663A8E",
+              "水" to "95F0AA1B-DA75-4BA2-9664-444BEA5C548F 5A80778A-0F95-47AA-AAD0-749B62871A89 2EAB8165-D430-4743-B3E7-259676D1B265 52CC8050-36DC-4024-8B2E-F733116710C5 91B4414C-7F3D-449C-BA2C-C7436985293A",
+              "草" to "392DBD16-C897-45EB-B609-1A0E86854186 0C09C9A1-D529-4D14-85BA-35BE2890D280 99575FF6-C0AC-4DB2-9542-8B6127ED7034 EED8D4FE-76E0-4C3D-8AA2-2698C9AAFC4A 146ED54A-901B-4141-A49E-50BBD76F4B93")
+            val camp = listOf("IMG_5776.png", "IMG_5779.png", "IMG_5780.png", "IMG_5775.png", "IMG_5781.jpeg")
+            val time = p.getJSONArray("time").getJSONObject(band())
+            val keys = listOf("morning", "day", "evening", "night", "midnight")
+            var pal = p.getJSONObject("attr").optJSONObject(el ?: "")?.getJSONObject(keys[band()]) ?: time
+            var name = names[el]?.let { "$it（${time.getString("name")}）" } ?: time.getString("campName")
+            var url = images[el]?.let { REPO + it.split(" ")[band()] + ".jpeg" } ?: (REPO + camp[band()])
+            (pick(cfg(c).optJSONArray("themes"), team) ?: pick(config(c).optJSONArray("themes"), team))?.let {
+              pal = custom(it)
+              name = it.optString("name", "追加デザイン")
+              url = it.optString("imageURL").ifEmpty { url }
+            }
+            return Theme(name, url, pal)
+          }
+          fun render(c: Context, w: Float, h: Float): Bitmap {
+            val k = minOf(2.5f, 1000f / w)
+            val out = Bitmap.createBitmap((w * k).toInt(), (h * k).toInt(), Bitmap.Config.ARGB_8888)
+            val g = Canvas(out)
+            g.scale(k, k)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val bold = Typeface.createFromAsset(c.assets, "bold.ttf")
+            val heavy = Typeface.createFromAsset(c.assets, "heavy.ttf")
+            val team = four(c)
+            val th = theme(c, team)
+            val pal = th.pal
+            fun col(key: String, i: Int = -1) = Color.parseColor(if (i < 0) pal.getString(key) else pal.getJSONArray(key).getString(i))
+            fun card(n: Int, i: Int) = Color.parseColor(pal.getJSONArray("cards").getJSONArray(n).getString(i))
+            val ink = col("text")
+            val shade = col("badge") and 0x00FFFFFF or (0xD0 shl 24)
+            fun box(r: RectF, round: Float, from: Int, to: Int) {
+              p.shader = LinearGradient(r.left, r.top, r.right, r.bottom, from, to, Shader.TileMode.CLAMP)
+              g.drawRoundRect(r, round, round, p)
+              p.shader = null
+              p.style = Paint.Style.STROKE
+              p.strokeWidth = 1.5f
+              p.color = Color.WHITE
+              g.drawRoundRect(r, round, round, p)
+              p.style = Paint.Style.FILL
+            }
+            fun text(s: String, x: Float, y: Float, size: Float, max: Float, color: Int = ink, face: Typeface = bold, align: Paint.Align = Paint.Align.LEFT) {
+              p.typeface = face
+              p.textSize = size
+              p.textAlign = align
+              p.color = color
+              val m = p.measureText(s)
+              if (m > max) p.textSize = size * max / m
+              g.drawText(s, x, y, p)
+            }
+            box(RectF(0f, 0f, w, h), 24f, col("widget", 0), col("widget", 1))
+            val warn = alert()
+            if (warn != null) text(warn, 12f, 27f, 15f, w - 24, Color.rgb(200, 30, 40), heavy)
+            else {
+              text("Clash Of Critters", 12f, 28f, 19f, w - 90, ink, heavy)
+              text(SimpleDateFormat("M/d(E)", Locale.JAPAN).apply { timeZone = JST }.format(System.currentTimeMillis()), w - 12, 27f, 13f, 80f, ink, bold, Paint.Align.RIGHT)
+            }
+            val tileH = minOf(76f, h * 0.17f)
+            val tileTop = h - 64 - tileH * 2 - 8
+            val scene = RectF(8f, 38f, w - 8, tileTop - 6)
+            g.save()
+            g.clipPath(Path().apply { addRoundRect(scene, 18f, 18f, Path.Direction.CW) })
+            image(c, th.url)?.let {
+              val scale = maxOf(scene.width() / it.width, scene.height() / it.height)
+              val bw = it.width * scale / 2
+              val bh = it.height * scale / 2
+              g.drawBitmap(it, null, RectF(scene.centerX() - bw, scene.centerY() - bh, scene.centerX() + bw, scene.centerY() + bh), p)
+            }
+            val cw = scene.width() / 4
+            val base = scene.bottom - 42
+            team.forEachIndexed { i, t ->
+              val mid = scene.left + cw * i + cw / 2
+              tatari(c, t.name, t.shiny)?.let {
+                val scale = minOf((cw - 4) / it.width, (base - scene.top - 24) / it.height)
+                g.drawBitmap(it, null, RectF(mid - it.width * scale / 2, base - it.height * scale, mid + it.width * scale / 2, base), p)
+              }
+              val r = RectF(mid - cw / 2 + 3, base + 1, mid + cw / 2 - 3, base + 19)
+              box(r, 7f, shade, shade)
+              text((if (t.shiny) "✨" else "") + t.name, mid, r.bottom - 5, 10f, r.width() - 6, Color.WHITE, bold, Paint.Align.CENTER)
+            }
+            g.restore()
+            fun badge(s: String, right: Boolean, y: Float) {
+              p.typeface = bold
+              p.textSize = 11f
+              val bw = minOf(p.measureText(s) + 16, scene.width() - 12)
+              val left = if (right) scene.right - 6 - bw else scene.left + 6
+              box(RectF(left, y, left + bw, y + 19), 8f, shade, shade)
+              text(s, left + 8, y + 14, 11f, bw - 14, Color.WHITE)
+            }
+            badge(th.name, false, scene.top + 4)
+            val list = cfg(c).getJSONArray("msgs").getJSONArray(band())
+            if (list.length() > 0) badge(list.getString((0 until list.length()).random()), true, scene.bottom - 21)
+            val values = tiles(System.currentTimeMillis())
+            val pics = icons(c, values)
+            val tw = (w - 16 - 8) / 3
+            val order = cfg(c).getJSONArray("tiles")
+            for (n in 0..5) {
+              val i = if (n < order.length()) order.getInt(n) else n
+              val x = 8 + (tw + 4) * (n % 3)
+              val y = tileTop + (tileH + 4) * (n / 3)
+              box(RectF(x, y, x + tw, y + tileH), 14f, card(n, 1), card(n, 0))
+              pics[i]?.let {
+                val src = trim(it)
+                val f = 30f / maxOf(src.width(), src.height())
+                val cx = x + 19
+                val cy = y + tileH / 2
+                g.drawBitmap(it, src, RectF(cx - src.width() * f / 2, cy - src.height() * f / 2, cx + src.width() * f / 2, cy + src.height() * f / 2), p)
+              }
+              val lines = values[i].split("\n").let { if (i == 4) it.dropLast(1) else it }
+                .flatMap { it.replace("まで あと", "まで あと\n").replace("・", "・\n").split("\n") }
+              val step = minOf(13f, (tileH - 6) / lines.size)
+              lines.forEachIndexed { j, line ->
+                text(line, x + 37, y + tileH / 2 - (lines.size - 1) * step / 2 + j * step + 4, minOf(11f, step), tw - 40, if (j == 0) col("sub") else ink)
+              }
+            }
+            val bw = (w - 16) / 5
+            val labels = listOf("設定", "更新") + links(c).map { it.getString("n") }
+            labels.forEachIndexed { i, label ->
+              val r = RectF(8 + bw * i + 2, h - 58, 8 + bw * (i + 1) - 2, h - 18)
+              box(r, 14f, card(0, 0), card(0, 1))
+              text(label, r.centerX(), r.centerY() + 4, 12f, r.width() - 6, ink, heavy, Paint.Align.CENTER)
+            }
+            text("monsaba.com ｜ ${th.name}", w / 2, h - 6, 8f, w - 20, ink, bold, Paint.Align.CENTER)
+            return out
+          }
+
+          class CocWidget : AppWidgetProvider() {
+            override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = draw(c)
+            override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = draw(c)
+
+            override fun onReceive(c: Context, intent: Intent) {
+              super.onReceive(c, intent)
+              if (intent.action == "refresh") draw(c)
+            }
+
+            private fun draw(c: Context) {
+              val pending = goAsync()
+              Thread {
+                try {
+                  val m = AppWidgetManager.getInstance(c)
+                  val refresh = PendingIntent.getBroadcast(c, 0, Intent(c, CocWidget::class.java).setAction("refresh"), PendingIntent.FLAG_IMMUTABLE)
+                  for (id in m.getAppWidgetIds(ComponentName(c, CocWidget::class.java))) {
+                    val o = m.getAppWidgetOptions(id)
+                    val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 340
+                    val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 380
+                    val v = RemoteViews(c.packageName, R.layout.widget)
+                    v.setImageViewBitmap(R.id.img, render(c, w.toFloat(), h.toFloat()))
+                    v.setOnClickPendingIntent(R.id.b0, PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+                    v.setOnClickPendingIntent(R.id.b1, refresh)
+                    links(c).zip(listOf(R.id.b2, R.id.b3, R.id.b4)).forEach { (l, b) ->
+                      val link = Intent(Intent.ACTION_VIEW, Uri.parse(l.getString("u")))
+                      v.setOnClickPendingIntent(b, PendingIntent.getActivity(c, b, link, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                    }
+                    m.updateAppWidget(id, v)
+                  }
+                  val next = (System.currentTimeMillis() / 900000 + 1) * 900000
+                  c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC, next, refresh)
+                } finally {
+                  pending?.finish()
+                }
+              }.start()
+            }
+          }
+          EOF
+          mkdir -p app/src/main/java/com/monsaba/cocwidget
+          cat > app/src/main/java/com/monsaba/cocwidget/MainActivity.kt <<'EOF'
+          package com.monsaba.cocwidget
+
+          import android.app.Activity
+          import android.content.Intent
+          import android.os.Bundle
+          import android.webkit.JavascriptInterface
+          import android.webkit.WebView
+          import android.widget.Toast
+          import java.net.URL
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          class MainActivity : Activity() {
+            override fun onCreate(state: Bundle?) {
+              super.onCreate(state)
+              val web = WebView(this)
+              web.settings.javaScriptEnabled = true
+              web.addJavascriptInterface(this, "App")
+              web.loadUrl("file:///android_asset/settings.html")
+              setContentView(web)
+            }
+
+            @JavascriptInterface fun load(): String = cfg(this).toString()
+
+            @JavascriptInterface fun list(): String = JSONArray(cards(this).map { c ->
+              val img = Regex("""<img\b[^>]*>""").find(c)?.value ?: ""
+              JSONObject().put("id", attr(c, "data-slug")).put("n", attr(c, "data-jp")).put("e", attr(c, "data-el"))
+                .put("t", "T" + (Regex("[1-4]").find(attr(c, "data-unit") ?: "")?.value ?: ""))
+                .put("img", URL(URL("$SITE/wiki/zukan"), attr(img, "data-src") ?: attr(img, "src") ?: "").toString())
+            }).toString()
+
+          @JavascriptInterface fun remote(): String = config(this).toString()
+            @JavascriptInterface fun images(): String = try {
+              val url = "https://api.github.com/repos/tianzhongguanger54-debug/Clash-Of-Critters-widget-updater/git/trees/main?recursive=1"
+              val tree = JSONObject(URL(url).readText()).getJSONArray("tree")
+              JSONArray((0 until tree.length()).map { tree.getJSONObject(it).getString("path") }
+                .filter { Regex("(?i)[.](png|jpe?g|webp|gif)$").containsMatchIn(it) }
+                .map { p -> RAW + p.split("/").joinToString("/") { android.net.Uri.encode(it) } }).toString()
+            } catch (e: Exception) { "[]" }
+            @JavascriptInterface fun copy(text: String) {
+              getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("", text))
+              runOnUiThread { Toast.makeText(this, "コピーしました", Toast.LENGTH_SHORT).show() }
+            }
+            @JavascriptInterface fun save(json: String) {
+              prefs(this).edit().putString("cfg", json).apply()
+              sendBroadcast(Intent(this, CocWidget::class.java).setAction("refresh"))
+              runOnUiThread { Toast.makeText(this, "保存しました", Toast.LENGTH_SHORT).show() }
+            }
+          }
+          EOF
+
+          mkdir -p app/src/main/res/drawable-nodpi app/src/main/res/mipmap-anydpi-v26
+          base64 -d > app/src/main/res/drawable-nodpi/icon_fg.png <<'EOF'
+          iVBORw0KGgoAAAANSUhEUgAAAbAAAAGwCAMAAAD/kMAYAAABgFBMVEX///////7+///+/v7+/f39
+          /v79/f79/f39/P38/f39/fz+/Pz9/Pz8/Pz9/Pv39PH524P303n90WP90WL9z2L90GH9z2H8z2H9
+          0V/+z1/9z2D9z1/8z1/8zmP9zmD8zmD7zmD9zl/8zl/7zl/9zl78zl77zl79zV/8zWD8zV/8zV79
+          zV38zV38zVz8zF78zF38zFv8y1v3zGn7y1zrvGbEsqftnE66oY7olErlkkjckk7kkEbjkEbij0bj
+          jkXhjkXgjUTfi0PUjE39V0P9U0H+UED7UD/9TT/7TT76TT77Sj3eikLjeUL5TD3tSzzCeEWTd2O1
+          VDd3VUPNQTO6Oy6jNCaYJxqRJxqPIxeNIRaMHBJwNCRSKyF9HBRNGxJ0FQ5HFQhCFAo+FAtUDwhD
+          EARADgU9EAY9CgQ7EAg7DAU7CQQ7BwM4Dgk4CwU4CQU4CQI4CAQ2CAQ3BwE3BQIzDQkzCwc0CQQ1
+          BwMyBgMzAwEuCwctBwQvBAEpBAItAQAlAQAI02vRAAB3QUlEQVR42u29iUPi6LI+7Bm91+4eldMB
+          EjtEYmLSISEsNq7tvne3oyiKtoKoKCI7SMsiEP71r+oN9syc5d6z3d85X5uaFpVeh4en6ql6663q
+          67PMMssss8wyyyyzzDLLLLPMMssss8wyyyyzzDLLLLPMMssss8wyyyyzzDLLLLPMMssss8wyyyyz
+          zDLLLLPMMssss8wyyyyzzDLLLLPMMssss8wyyyyzzDLLLLPMMssss8wyyyyzzDLLLLPMMssss8wy
+          yyyzzDLLLLPMMssss8wyyyyzzDLLLLPMMssss8wyyyyzzDLLLLPMMssss8wyyyyzzDLLLLPMMsss
+          +/+HDcCHbXp6OhJHixzMTs8eTE/bRuBnhgetl+c/zYYG+qYPIol8vtbtdLsd8tHpdvKJ2IENf/7n
+          Aes1+g+yfqDQ7L3R7bQ6T0+tVuvpET89PT01at3ut8jsNDLQguw/yRtOH6Tv8k+PradWp9Nq1Vpo
+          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
+          XRAo4CSLiNa3Wjd5EG/mHzs9b3mAVUaArQEO9t6wZgP886D1P++nHPzzQt4Qrsse+M0T/ea28yH4
+          xdOJbqP4+NgChVEErMBDwndGtxWxjcSNx0I38pvix+xBPN8sVGp5IzZiVZ3+ddgNmFU88jjwvxT0
+          hiA3SHa77dbTt3yhkH8sVIBq2NDTR7aSFprxP6tYPT7W8k1rfu+/y8g8uEj8Eac+oIgsQMzDfGtg
+          uD8CUax0f/BbuOAj/vRYyBsRS7b/+yJgnzkfM0J6rsyaxvAgGRKbL9Taydnp2d9BlgARCT7RQuzf
+          R7I/2VgzQDQMztfDPKwT/5NCfqR5l6knLNnxb6bZCMrK4ZHf9NwPYHsWSMbunyAGgBVK1xZg/wFC
+          8/cnKAP9triRbzQqD5n4wexvZEe71kJhb7nE/7gySp8tYWBzR7bZTsYPeqWrGNAORYdFsP9EBQkc
+          KxZqhUwBy1sJ3LydKBUK9/eGJev/I41kacbjt0wFSyAPWKtsF2q1+7blEf9zs7TpSKPbeCwAzwqP
+          eUita4X7h6K1efk/VongYqQInt/U7u8fAa3HWhvnbVtjK/+TSYazpOJ5HDjWbuMUJOt45T89kvVq
+          IbFY3JxYauFlmWWWWWaZZZZZZplllllmmWWWWWaZZZZZZplllllmmWWWWWaZZZZZZplllllmmWWW
+          WWaZZZZZZplllllmmWWWWWaZZZZZZplllllmmWWWWWaZZZZZZplllllmmWWWWWaZZZZZZplllllm
+          mWWWWWaZZZZZZplllllmmWWWWWaZZZZZZplllllmmWWWWWaZZZZZZplllllmmWWWWWaZZZZZZpll
+          lllmmWWW/f/f/j/CQE/SQp2segAAAABJRU5ErkJggg==
+          EOF
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@android:color/white"/>
+            <foreground android:drawable="@drawable/icon_fg"/>
+          </adaptive-icon>
+          EOF
+      - name: Patch preview
+        run: |
+          python3 - <<'EOF'
+          import re
+          def patch(path, pattern, new):
+              s = open(path, encoding='utf-8').read()
+              s, n = re.subn(pattern, lambda m: new, s, count=1)
+              assert n == 1, pattern
+              open(path, 'w', encoding='utf-8').write(s)
+
+          d = 'app/src/main/java/com/monsaba/cocwidget/'
+          w = d + 'CocWidget.kt'
+          patch(w, r'fun theme\(c: Context, team: List<Tata>\)', 'fun theme(c: Context, team: List<Tata>, preview: JSONObject? = null)')
+          patch(w, r'\(pick\(cfg\(c\)', '(preview ?: pick(cfg(c)')
+          patch(w, r'fun render\(c: Context, w: Float, h: Float\)', 'fun render(c: Context, w: Float, h: Float, preview: JSONObject? = null)')
+          patch(w, r'theme\(c, team\)\n', 'theme(c, team, preview)\n')
+
+          patch(d + 'MainActivity.kt', r'@JavascriptInterface fun copy\(', '''@JavascriptInterface fun preview(json: String): String = try {
+              val out = java.io.ByteArrayOutputStream()
+              render(this, 360f, 400f, JSONObject(json)).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+              "data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+            } catch (e: Exception) { "" }
+            @JavascriptInterface fun copy(''')
+
+          h = 'app/src/main/assets/settings.html'
+          patch(h, r"プレビュー<div class=\"card\".*?通常の背景画像'\}</div>", 'プレビュー<div id="pv">読み込み中…</div>')
+          patch(h, r'function (themeForm|form)\(\)\{', '''function themeForm(){setTimeout(()=>{const p=document.getElementById('pv');if(p&&D)p.innerHTML='<img style="width:100%" src="'+App.preview(JSON.stringify(D))+'">'},50);''')
+          EOF
+      - name: Patch tier and tiles
+        run: |
+          python3 - <<'EOF'
+          import re
+          def patch(path, pattern, new):
+              s = open(path, encoding='utf-8').read()
+              s, n = re.subn(pattern, lambda m: new, s, count=1)
+              assert n == 1, pattern
+              open(path, 'w', encoding='utf-8').write(s)
+
+          d = 'app/src/main/java/com/monsaba/cocwidget/'
+          w = d + 'CocWidget.kt'
+          patch(d + 'MainActivity.kt', r'\.put\("t", "T" \+ .*\)\)', r'''.put("t", Regex("^[0-9]+-([1-4])$").find((attr(c, "data-unit") ?: "").trim())?.let { "T" + it.groupValues[1] } ?: "")''')
+
+          patch(w, r'fun alert\(\)', r'''fun tileValue(o: JSONObject): String {
+            if (o.optString("type") == "text") return o.optString("text")
+            val start = runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).apply { timeZone = JST }.parse(o.optString("start").replace(" ", "T"))!!.time }.getOrNull() ?: return "日時を確認"
+            val now = System.currentTimeMillis()
+            if (o.optString("type") == "countdown") {
+              val head = o.optString("text").let { if (it.isEmpty()) "" else it + "\n" }
+              return head + if (start > now) left(start - now) else "終了"
+            }
+            val list = o.optString("items").split("\n").filter { it.isNotBlank() }
+            val span = (o.optDouble("hours", 0.0) * 3600000).toLong()
+            if (list.isEmpty() || span <= 0) return "設定を確認"
+            val n = Math.floorDiv(now - start, span)
+            return list[Math.floorMod(n, list.size.toLong()).toInt()] + "\n切替まで " + left(start + (n + 1) * span - now)
+          }
+
+          fun alert()''')
+
+          patch(w, r'for \(n in 0\.\.5\) \{', r'''val remote = config(c).optJSONArray("tiles").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) } }
+              val ids = (0 until order.length()).map { order.getString(it) }.filter { key -> key.toIntOrNull() in 0..5 || remote.any { it.optString("id") == key } }
+              val picked = (ids + (0..5).map { it.toString() }).distinct().take(6)
+              for (n in 0..5) {''')
+          patch(w, r'val i = if \(n < order\.length\(\)\) order\.getInt\(n\) else n', r'''val i = picked[n].toIntOrNull() ?: -1
+              val e = remote.firstOrNull { it.optString("id") == picked[n] }''')
+          patch(w, r'pics\[i\]\?\.let \{', r'''(if (e == null) pics.getOrNull(i) else image(c, e.optString("imageURL").ifEmpty { null }).also { if (it == null) text(e.optString("emoji", "⭐️"), x + 19, y + tileH / 2 + 8, 22f, 30f, ink, bold, Paint.Align.CENTER) })?.let {''')
+          patch(w, r'values\[i\]\.split\("\\n"\)', r'''(if (e == null) values[i] else e.optString("title", "タイル") + "\n" + tileValue(e)).split("\n")''')
+
+          patch('app/src/main/assets/settings.html', r'home\(\);\n</script>', r'''const remoteTiles=()=>JSON.parse(App.remote()).tiles||[];
+          function allTiles(){return TILES.map((n,i)=>[i,n]).concat(remoteTiles().map(t=>[t.id,(t.emoji||'⭐️')+' '+(t.title||'タイル')]))}
+          function tile(){page('🧩 タイル選択',`<small>6個まで。選び直すときは先に外してね。</small><div class="card">${allTiles().map((x,n)=>{const k=C.tiles.indexOf(x[0]);return `<div class="row"><span>${esc(x[1])}</span><button onclick="order(${n})">${k<0?'選ぶ':(k+1)+'番目 ✓'}</button></div>`}).join('')}</div><button class="main" onclick="fill()">タイルを保存</button>`)}
+          function order(n){const all=allTiles(),id=all[n][0];C.tiles=C.tiles.filter(v=>all.some(x=>x[0]===v));const k=C.tiles.indexOf(id);if(k>=0)C.tiles.splice(k,1);else if(C.tiles.length<6)C.tiles.push(id);tile()}
+          function fill(){TILES.forEach((x,i)=>{if(C.tiles.length<6&&!C.tiles.includes(i))C.tiles.push(i)});save();tile()}
+          home();
+          </script>''')
+          EOF
+      - name: Build signed APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "Secret KEYSTORE_BASE64 is missing"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > app/release.jks
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk CoCWidget.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$GITHUB_RUN_NUMBER" CoCWidget.apk --repo "$GITHUB_REPOSITORY" --title "test $GITHUB_RUN_NUMBER" --notes "test build"
