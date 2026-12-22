@@ -1,0 +1,495 @@
+name: Build APK
+on: [workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Create project
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fsSL -o app/src/main/assets/bold.ttf https://github.com/google/fonts/raw/main/ofl/mplusrounded1c/MPLUSRounded1c-ExtraBold.ttf
+          curl -fsSL -o app/src/main/assets/heavy.ttf https://github.com/google/fonts/raw/main/ofl/mplusrounded1c/MPLUSRounded1c-Black.ttf
+          mkdir -p .
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          mkdir -p .
+          cat > build.gradle <<'EOF'
+          plugins {
+            id 'com.android.application' version '8.7.3' apply false
+            id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
+          }
+          EOF
+          mkdir -p app
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+          android {
+            namespace 'com.monsaba.cocwidget'
+            compileSdk 35
+            defaultConfig { applicationId 'com.monsaba.cocwidget'; minSdk 26; targetSdk 35; versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()); versionName '0.1' }
+            signingConfigs { debug { storeFile file('release.jks'); storePassword System.getenv('KEYSTORE_PASSWORD'); keyAlias 'coc'; keyPassword System.getenv('KEYSTORE_PASSWORD') } }
+            compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+            kotlinOptions { jvmTarget = '17' }
+          }
+          EOF
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="CoC Widget" android:icon="@android:drawable/star_big_on">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+              <receiver android:name=".CocWidget" android:exported="false">
+                <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+                <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
+              </receiver>
+            </application>
+          </manifest>
+          EOF
+          mkdir -p app/src/main/res/xml
+          cat > app/src/main/res/xml/widget_info.xml <<'EOF'
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+            android:minWidth="250dp" android:minHeight="250dp" android:targetCellWidth="4" android:targetCellHeight="4"
+            android:resizeMode="horizontal|vertical" android:updatePeriodMillis="1800000"
+            android:initialLayout="@layout/widget"/>
+          EOF
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/bg.xml <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+            <gradient android:startColor="#FFFBEEDC" android:endColor="#FF8AD0D5" android:angle="315"/>
+            <corners android:radius="24dp"/>
+          </shape>
+          EOF
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/tile.xml <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+            <solid android:color="#99FFF8EA"/><stroke android:width="1dp" android:color="#5555706A"/><corners android:radius="14dp"/>
+          </shape>
+          EOF
+          mkdir -p app/src/main/res/layout
+          cat > app/src/main/res/layout/widget.xml <<'EOF'
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+          <ImageView android:id="@+id/img" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:layout_gravity="bottom" android:layout_marginBottom="18dp" android:paddingLeft="8dp" android:paddingRight="8dp"><TextView android:id="@+id/b0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/><TextView android:id="@+id/b1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/><TextView android:id="@+id/b2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/><TextView android:id="@+id/b3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/><TextView android:id="@+id/b4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/></LinearLayout>
+          </FrameLayout>
+          EOF
+          mkdir -p app/src/main/java/com/monsaba/cocwidget
+          cat > app/src/main/java/com/monsaba/cocwidget/CocWidget.kt <<'EOF'
+          package com.monsaba.cocwidget
+
+          import android.app.AlarmManager
+          import android.app.PendingIntent
+          import android.appwidget.AppWidgetManager
+          import android.appwidget.AppWidgetProvider
+          import android.content.ComponentName
+          import android.content.Context
+          import android.content.Intent
+          import android.graphics.*
+          import android.net.Uri
+          import android.os.Bundle
+          import android.widget.RemoteViews
+          import java.io.File
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.text.SimpleDateFormat
+          import java.util.Calendar
+          import java.util.Locale
+          import java.util.TimeZone
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          const val DAY = 86400000L
+          val JST: TimeZone = TimeZone.getTimeZone("Asia/Tokyo")
+
+          fun jst(y: Int, m: Int, d: Int, h: Int): Long =
+            Calendar.getInstance(JST).apply { clear(); set(y, m - 1, d, h, 0) }.timeInMillis
+
+          fun left(ms: Long): String {
+            if (ms <= 0) return "まもなく"
+            val d = ms / DAY
+            val h = ms % DAY / 3600000
+            val m = ms % 3600000 / 60000
+            return if (d > 0) "あと${d}日${h}時間" else "あと${h}時間${m}分"
+          }
+
+          fun tiles(now: Long): List<String> {
+            val main = listOf("ラフトレース", "遺跡探索", "ゾンビ包囲戦", "魔法の農場", "釣り大会", "お宝探し")
+            val paid = listOf("餌付け", "貯金箱", "フェス", "ルーレット")
+            val buff = listOf("弁当2倍・与ダメージ増加", "ピカピカ2倍・ボスダメージ増加", "餌付け2倍・ドリンク割引")
+            val boss = listOf("社長ゾンビ", "怪魚ゾンビ", "スターゾンビ", "タイヤゾンビ", "酔っぱらいゾンビ")
+
+            val ma = jst(2026, 12, 14, 9)
+            val mc = Math.floorDiv(now - ma, 3 * DAY)
+            val mi = Math.floorMod(5 + mc, 6L).toInt()
+            val mainLeft = left(ma + (mc + 1) * 3 * DAY - now)
+
+            val pa = jst(2026, 12, 15, 9)
+            val pc = Math.floorDiv(now - pa, 3 * DAY)
+            val paidLeft = left(pa + (pc + 1) * 3 * DAY - now)
+
+            val week = Math.floorDiv(now - jst(2026, 12, 14, 0), 7 * DAY)
+
+            val ba = jst(2026, 12, 2, 9)
+            val bc = Math.floorDiv(now - ba, 2 * DAY)
+            val bossLeft = left(ba + (bc + 1) * 2 * DAY - now)
+
+            // ゾンビラッシュ: 2時から4時間おき、3時間開催
+            val step = 4 * 3600000L
+            val since = Math.floorMod(now - jst(2026, 12, 14, 2), step)
+            val open = 3 * 3600000L
+            val rush = if (since < open) "開催中\n終了まで ${left(open - since)}" else "次回開催\n開始まで ${left(step - since)}"
+
+            return listOf(
+              "メイン\n${main[mi]}\n終了まで $mainLeft",
+              "課金\n${paid[Math.floorMod(pc, 4L).toInt()]}\n終了まで $paidLeft",
+              "ゾンビラッシュ\n$rush",
+              "今週のバフ\n${buff[Math.floorMod(week, 3L).toInt()]}",
+              "ボスラリー\n交代まで\n$bossLeft\n${boss[Math.floorMod(bc, 5L).toInt()]}",
+              "メイン(予定)\n${main[(mi + 1) % 6]}\n$mainLeft"
+            )
+          }
+
+          const val SITE = "https://monsaba.com"
+          const val REPO = "https://raw.githubusercontent.com/tianzhongguanger54-debug/Clash-Of-Critters-widget-updater/main/images/"
+
+          fun fetch(context: Context, url: String): ByteArray? = try {
+            val file = File(context.cacheDir, Integer.toHexString(url.hashCode()))
+            if (file.exists()) file.readBytes() else {
+              val c = URL(url).openConnection() as HttpURLConnection
+              c.connectTimeout = 3000
+              c.readTimeout = 4000
+              c.setRequestProperty("User-Agent", "Mozilla/5.0")
+              c.setRequestProperty("Referer", "$SITE/wiki/zukan")
+              c.inputStream.use { it.readBytes() }.also { file.writeBytes(it) }
+            }
+          } catch (e: Exception) { null }
+
+          fun image(context: Context, url: String?): Bitmap? =
+            url?.let { fetch(context, it) }?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+
+          fun attr(tag: String, name: String) = Regex("""\s$name=["']([^"']*)["']""").find(tag)?.groupValues?.get(1)
+
+          fun tatari(context: Context, name: String, shiny: Boolean): Bitmap? {
+            val list = fetch(context, "$SITE/wiki/zukan")?.decodeToString() ?: return null
+            val card = Regex("""<a\b[^>]*>[\s\S]*?</a>""").findAll(list).map { it.value }
+              .firstOrNull { attr(it.substringBefore('>'), "data-jp") == name } ?: return null
+            var img = Regex("""<img\b[^>]*>""").find(card)?.value
+            if (shiny) {
+              val path = Regex("""tata/([A-Za-z0-9_-]+)""").find(card)?.groupValues?.get(1)
+              val page = path?.let { fetch(context, "$SITE/wiki/tata/$it")?.decodeToString() }
+              img = page?.let { p -> Regex("""<img\b[^>]*>""").findAll(p).map { it.value }.firstOrNull { attr(it, "alt") == "$name（ピカピカ）" } } ?: img
+            }
+            val src = img?.let { attr(it, "data-src") ?: attr(it, "src") } ?: return null
+            return image(context, URL(URL("$SITE/wiki/zukan"), src).toString())
+          }
+
+          fun icons(context: Context, texts: List<String>): List<Bitmap?> {
+            val events = mapOf(
+              "ラフトレース" to "trial-raft.webp", "遺跡探索" to "torch-1.webp", "ゾンビ包囲戦" to "trial-shooter.webp",
+              "魔法の農場" to "cozyfarm.png", "釣り大会" to "fishingcontest.png", "お宝探し" to "pickaxe.png",
+              "餌付け" to "popup-food.png", "貯金箱" to "popup-piggy.png", "フェス" to "popup-feast.png", "ルーレット" to "popup-spin.png")
+            val bosses = mapOf("社長ゾンビ" to 2006, "怪魚ゾンビ" to 2002, "スターゾンビ" to 2003, "タイヤゾンビ" to 2004, "酔っぱらいゾンビ" to 2005)
+            return texts.mapIndexed { i, text ->
+              val name = if (i == 4) text.substringAfterLast("\n") else text.split("\n")[1]
+              val url = when (i) {
+                2 -> REPO + "023C97CD-6D6C-40E9-9491-3AFAC2071C47.png"
+                3 -> REPO + "IMG_5760.png"
+                4 -> bosses[name]?.let { "$SITE/assets/ui-a011/$it.webp" }
+                else -> events[name]?.let { "$SITE/assets/home/events/$it" }
+              }
+              image(context, url)?.let { Bitmap.createScaledBitmap(it, 96, maxOf(1, 96 * it.height / it.width), true) }
+            }
+          }
+
+          val MESSAGES = listOf("おはよう！今日も頑張ろう！\n朝ごはんは食べた？", "お昼休みだ〜！\nちょっとひと休み♪", "今日もお疲れさま！\n夕焼けがきれいだね", "今夜も楽しもう！\n夜はこれからだよ！", "そろそろ寝る時間だよ\nいい夢を見てね♪")
+          val SHORTCUTS = listOf("計算" to "$SITE/tools/pinball-planner", "図鑑" to "$SITE/wiki/zukan", "ツール" to "$SITE/tools/")
+          val NAMES = listOf("ナミアシカ", "ボルザラシ", "ダブザラシ", "ダイドウオウ")
+
+          fun prefs(c: Context) = c.getSharedPreferences("s", 0)
+          fun hour() = Calendar.getInstance(JST).get(Calendar.HOUR_OF_DAY)
+          fun band() = when (hour()) { in 6..9 -> 0; in 10..15 -> 1; in 16..18 -> 2; in 19..23 -> 3; else -> 4 }
+
+          fun alert(): String? {
+            val c = Calendar.getInstance(JST)
+            val t = hour() * 60 + c.get(Calendar.MINUTE)
+            val end = Math.floorMod(c.timeInMillis - jst(2026, 12, 14, 9), 3 * DAY) >= 3 * DAY - 3600000
+            val ev = if (end) "イベント・" else ""
+            if (t in 480 until 525) return "⚠️${ev}ボスラリー・デイリー・餌やり 9:00まで"
+            if (t in 525 until 540) return "⚠️${ev}ゾンラ・ボスラリー・デイリー・餌やり 9:00まで"
+            return listOf(1, 5, 13, 17, 21).firstOrNull { t in (it * 60 - 15) until it * 60 }?.let { "⚠️ゾンラ $it:00まで" }
+          }
+
+          class Tata(val id: String, val name: String, val element: String, val shiny: Boolean)
+
+          fun cards(c: Context): List<String> = fetch(c, "$SITE/wiki/zukan")?.decodeToString()
+            ?.let { h -> Regex("""<a\b[^>]*>[\s\S]*?</a>""").findAll(h).map { it.value }.filter { "data-jp=" in it }.toList() } ?: emptyList()
+
+          fun four(c: Context): List<Tata> {
+            val all = cards(c)
+            return (0..3).map { i ->
+              var name = prefs(c).getString("p$i", NAMES[i])!!.trim()
+              if (name.isEmpty()) name = all.randomOrNull()?.let { attr(it, "data-jp") } ?: NAMES[i]
+              val card = all.firstOrNull { attr(it, "data-jp") == name } ?: ""
+              Tata(attr(card, "data-slug") ?: "", name, attr(card, "data-el") ?: "", prefs(c).getBoolean("s$i", i % 2 == 1))
+            }
+          }
+
+          class Theme(val name: String, val url: String)
+
+          fun theme(c: Context, team: List<Tata>): Theme {
+            val url = "https://raw.githubusercontent.com/tianzhongguanger54-debug/Clash-Of-Critters-widget-updater/main/config.json"
+            val cache = File(c.cacheDir, Integer.toHexString(url.hashCode()))
+            if (System.currentTimeMillis() - cache.lastModified() > 3600000) cache.delete()
+            try {
+              val raw = fetch(c, url)!!.decodeToString().trim()
+              val list = if (raw.startsWith("[")) JSONArray(raw) else JSONObject(raw).getJSONArray("themes")
+              var best: Theme? = null
+              var score = 0
+              for (i in 0 until list.length()) {
+                val t = list.getJSONObject(i)
+                val ids = t.optJSONArray("tatari") ?: continue
+                val set = (0 until ids.length()).map { ids.getString(it) }.toSet()
+                val hits = team.count { it.id + "?" in set || it.id + (if (it.shiny) "*" else "") in set }
+                val max = minOf(set.size, 4)
+                val arr = t.optJSONArray("counts")
+                val counts = (0 until (arr?.length() ?: 0)).map { arr!!.getInt(it) }.filter { it in 1..max }.ifEmpty { listOf(max) }
+                if (hits in counts && hits > score && t.optString("imageURL").isNotEmpty()) {
+                  score = hits
+                  best = Theme(t.optString("name"), t.optString("imageURL"))
+                }
+              }
+              best?.let { return it }
+            } catch (e: Exception) {}
+            val el = team.map { it.element }.distinct().singleOrNull()
+            val names = mapOf("火" to "灼熱の溶岩湖", "水" to "潮騒のビーチ", "草" to "木漏れ日草原", "岩" to "琥珀色の荒野", "雷" to "陽だまり雲海")
+            val images = mapOf(
+              "火" to "09659CF9-490C-4F19-ADA6-1C4D6763D5EA 3703E71C-2DCC-4F74-AE99-E9F9AFEDA380 C80EB9A6-0146-40AF-8B4A-97710B703558 683479ED-C3EA-4B11-9F00-E153A11F9358 85B55046-7A23-489B-9CA2-069931663A8E",
+              "水" to "95F0AA1B-DA75-4BA2-9664-444BEA5C548F 5A80778A-0F95-47AA-AAD0-749B62871A89 2EAB8165-D430-4743-B3E7-259676D1B265 52CC8050-36DC-4024-8B2E-F733116710C5 91B4414C-7F3D-449C-BA2C-C7436985293A",
+              "草" to "392DBD16-C897-45EB-B609-1A0E86854186 0C09C9A1-D529-4D14-85BA-35BE2890D280 99575FF6-C0AC-4DB2-9542-8B6127ED7034 EED8D4FE-76E0-4C3D-8AA2-2698C9AAFC4A 146ED54A-901B-4141-A49E-50BBD76F4B93")
+            images[el]?.let { return Theme(names[el]!!, REPO + it.split(" ")[band()] + ".jpeg") }
+            val camp = listOf("IMG_5776.png", "IMG_5779.png", "IMG_5780.png", "IMG_5775.png", "IMG_5781.jpeg")
+            return Theme(names[el] ?: "みんなのキャンプ場", REPO + camp[band()])
+          }
+
+          fun render(c: Context, w: Float, h: Float): Bitmap {
+            val k = minOf(2.5f, 1000f / w)
+            val out = Bitmap.createBitmap((w * k).toInt(), (h * k).toInt(), Bitmap.Config.ARGB_8888)
+            val g = Canvas(out)
+            g.scale(k, k)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val bold = Typeface.createFromAsset(c.assets, "bold.ttf")
+            val heavy = Typeface.createFromAsset(c.assets, "heavy.ttf")
+            val cream = Color.rgb(251, 238, 220)
+            val teal = Color.rgb(138, 208, 213)
+            val ink = Color.rgb(51, 51, 77)
+            fun box(r: RectF, round: Float, from: Int, to: Int) {
+              p.shader = LinearGradient(r.left, r.top, r.right, r.bottom, from, to, Shader.TileMode.CLAMP)
+              g.drawRoundRect(r, round, round, p)
+              p.shader = null
+              p.style = Paint.Style.STROKE
+              p.strokeWidth = 1.5f
+              p.color = Color.WHITE
+              g.drawRoundRect(r, round, round, p)
+              p.style = Paint.Style.FILL
+            }
+            fun text(s: String, x: Float, y: Float, size: Float, max: Float, color: Int = ink, face: Typeface = bold, align: Paint.Align = Paint.Align.LEFT) {
+              p.typeface = face
+              p.textSize = size
+              p.textAlign = align
+              p.color = color
+              val m = p.measureText(s)
+              if (m > max) p.textSize = size * max / m
+              g.drawText(s, x, y, p)
+            }
+            box(RectF(0f, 0f, w, h), 24f, cream, teal)
+            val warn = alert()
+            if (warn != null) text(warn, 12f, 27f, 15f, w - 24, Color.rgb(200, 30, 40), heavy)
+            else {
+              text("Clash Of Critters🎄", 12f, 28f, 19f, w - 90, ink, heavy)
+              text(SimpleDateFormat("M/d(E)", Locale.JAPAN).apply { timeZone = JST }.format(System.currentTimeMillis()), w - 12, 27f, 13f, 80f, ink, bold, Paint.Align.RIGHT)
+            }
+            val tileH = minOf(76f, h * 0.17f)
+            val tileTop = h - 64 - tileH * 2 - 8
+            val scene = RectF(8f, 38f, w - 8, tileTop - 6)
+            val team = four(c)
+            val th = theme(c, team)
+            g.save()
+            g.clipPath(Path().apply { addRoundRect(scene, 18f, 18f, Path.Direction.CW) })
+            image(c, th.url)?.let {
+              val scale = maxOf(scene.width() / it.width, scene.height() / it.height)
+              val bw = it.width * scale / 2
+              val bh = it.height * scale / 2
+              g.drawBitmap(it, null, RectF(scene.centerX() - bw, scene.centerY() - bh, scene.centerX() + bw, scene.centerY() + bh), p)
+            }
+            val cw = scene.width() / 4
+            val base = scene.bottom - 42
+            team.forEachIndexed { i, t ->
+              val mid = scene.left + cw * i + cw / 2
+              tatari(c, t.name, t.shiny)?.let {
+                val scale = minOf((cw - 4) / it.width, (base - scene.top - 24) / it.height)
+                g.drawBitmap(it, null, RectF(mid - it.width * scale / 2, base - it.height * scale, mid + it.width * scale / 2, base), p)
+              }
+              val r = RectF(mid - cw / 2 + 3, base + 1, mid + cw / 2 - 3, base + 19)
+              box(r, 7f, Color.argb(170, 40, 50, 60), Color.argb(170, 40, 50, 60))
+              text((if (t.shiny) "✨" else "") + t.name, mid, r.bottom - 5, 10f, r.width() - 6, Color.WHITE, bold, Paint.Align.CENTER)
+            }
+            g.restore()
+            fun badge(s: String, right: Boolean, y: Float) {
+              p.typeface = bold
+              p.textSize = 11f
+              val bw = minOf(p.measureText(s) + 16, scene.width() - 12)
+              val left = if (right) scene.right - 6 - bw else scene.left + 6
+              box(RectF(left, y, left + bw, y + 19), 8f, Color.argb(170, 40, 50, 60), Color.argb(170, 40, 50, 60))
+              text(s, left + 8, y + 14, 11f, bw - 14, Color.WHITE)
+            }
+            badge(th.name, false, scene.top + 4)
+            val saved = prefs(c).getString("m${band()}", MESSAGES[band()])!!
+            saved.lines().filter { it.isNotBlank() }.randomOrNull()?.let { badge(it, true, scene.bottom - 21) }
+            val values = tiles(System.currentTimeMillis())
+            val pics = icons(c, values)
+            val tw = (w - 16 - 8) / 3
+            for (n in 0..5) {
+              val i = prefs(c).getInt("t$n", n)
+              val x = 8 + (tw + 4) * (n % 3)
+              val y = tileTop + (tileH + 4) * (n / 3)
+              box(RectF(x, y, x + tw, y + tileH), 14f, teal, cream)
+              pics[i]?.let { g.drawBitmap(it, null, RectF(x + 4, y + tileH / 2 - 14, x + 32, y + tileH / 2 - 14 + 28f * it.height / it.width), p) }
+              val lines = values[i].split("\n").let { if (i == 4) it.dropLast(1) else it }
+              lines.forEachIndexed { j, line ->
+                text(line, x + 35, y + tileH / 2 - (lines.size - 1) * 7 + j * 14 + 4, 11f, tw - 38, if (j == 0) Color.rgb(100, 100, 125) else ink)
+              }
+            }
+            val bw = (w - 16) / 5
+            val labels = listOf("設定", "更新") + (0..2).map { prefs(c).getString("sn$it", SHORTCUTS[it].first)!! }
+            labels.forEachIndexed { i, label ->
+              val r = RectF(8 + bw * i + 2, h - 58, 8 + bw * (i + 1) - 2, h - 18)
+              box(r, 14f, Color.rgb(255, 248, 234), cream)
+              text(label, r.centerX(), r.centerY() + 4, 12f, r.width() - 6, ink, heavy, Paint.Align.CENTER)
+            }
+            text("monsaba.com ｜ ${th.name}", w / 2, h - 6, 8f, w - 20, ink, bold, Paint.Align.CENTER)
+            return out
+          }
+
+          class CocWidget : AppWidgetProvider() {
+            override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = draw(c)
+            override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) = draw(c)
+
+            override fun onReceive(c: Context, intent: Intent) {
+              super.onReceive(c, intent)
+              if (intent.action == "refresh") draw(c)
+            }
+
+            private fun draw(c: Context) {
+              val pending = goAsync()
+              Thread {
+                try {
+                  val m = AppWidgetManager.getInstance(c)
+                  val refresh = PendingIntent.getBroadcast(c, 0, Intent(c, CocWidget::class.java).setAction("refresh"), PendingIntent.FLAG_IMMUTABLE)
+                  for (id in m.getAppWidgetIds(ComponentName(c, CocWidget::class.java))) {
+                    val o = m.getAppWidgetOptions(id)
+                    val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 340
+                    val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 380
+                    val v = RemoteViews(c.packageName, R.layout.widget)
+                    v.setImageViewBitmap(R.id.img, render(c, w.toFloat(), h.toFloat()))
+                    v.setOnClickPendingIntent(R.id.b0, PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+                    v.setOnClickPendingIntent(R.id.b1, refresh)
+                    listOf(R.id.b2, R.id.b3, R.id.b4).forEachIndexed { i, b ->
+                      val link = Intent(Intent.ACTION_VIEW, Uri.parse(prefs(c).getString("su$i", SHORTCUTS[i].second)))
+                      v.setOnClickPendingIntent(b, PendingIntent.getActivity(c, b, link, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                    }
+                    m.updateAppWidget(id, v)
+                  }
+                  val next = (System.currentTimeMillis() / 900000 + 1) * 900000
+                  c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC, next, refresh)
+                } finally {
+                  pending?.finish()
+                }
+              }.start()
+            }
+          }
+          EOF
+          mkdir -p app/src/main/java/com/monsaba/cocwidget
+          cat > app/src/main/java/com/monsaba/cocwidget/MainActivity.kt <<'EOF'
+          package com.monsaba.cocwidget
+
+          import android.app.Activity
+          import android.content.Intent
+          import android.os.Bundle
+          import android.widget.*
+
+          class MainActivity : Activity() {
+            override fun onCreate(state: Bundle?) {
+              super.onCreate(state)
+              val p = prefs(this)
+              val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 80, 40, 80) }
+              fun title(s: String) = list.addView(TextView(this).apply { text = s; textSize = 18f; setPadding(0, 30, 0, 8) })
+              fun edit(value: String, tip: String) = AutoCompleteTextView(this).apply { setText(value); hint = tip; list.addView(this) }
+              title("タタリ(名前を入力。空欄はランダム)")
+              val names = (0..3).map { i ->
+                val e = edit(p.getString("p$i", NAMES[i])!!, "${i + 1}体目")
+                val s = CheckBox(this).apply { text = "ピカピカ✨"; isChecked = p.getBoolean("s$i", i % 2 == 1) }
+                list.addView(s)
+                e to s
+              }
+              Thread {
+                val all = cards(this).mapNotNull { attr(it, "data-jp") }
+                runOnUiThread { names.forEach { it.first.setAdapter(ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, all)) } }
+              }.start()
+              title("一言メッセージ(1行に1つ)")
+              val times = listOf("朝 6-10時", "昼 10-16時", "夕方 16-19時", "夜 19-24時", "深夜 0-6時")
+              val messages = (0..4).map { edit(p.getString("m$it", MESSAGES[it])!!, times[it]) }
+              title("ショートカット(名前とURL)")
+              val links = (0..2).map { edit(p.getString("sn$it", SHORTCUTS[it].first)!!, "名前") to edit(p.getString("su$it", SHORTCUTS[it].second)!!, "URL") }
+              title("タイルの並び")
+              val types = listOf("メイン", "課金", "ゾンビラッシュ", "今週のバフ", "ボスラリー", "メイン(予定)")
+              val tiles = (0..5).map { n ->
+                Spinner(this).apply {
+                  adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, types)
+                  setSelection(p.getInt("t$n", n))
+                  list.addView(this)
+                }
+              }
+              list.addView(Button(this).apply {
+                text = "保存"
+                setOnClickListener {
+                  val e = p.edit()
+                  names.forEachIndexed { i, (n, s) -> e.putString("p$i", n.text.toString()).putBoolean("s$i", s.isChecked) }
+                  messages.forEachIndexed { i, m -> e.putString("m$i", m.text.toString()) }
+                  links.forEachIndexed { i, (n, u) -> e.putString("sn$i", n.text.toString()).putString("su$i", u.text.toString()) }
+                  tiles.forEachIndexed { i, t -> e.putInt("t$i", t.selectedItemPosition) }
+                  e.apply()
+                  sendBroadcast(Intent(context, CocWidget::class.java).setAction("refresh"))
+                  Toast.makeText(context, "保存しました", Toast.LENGTH_SHORT).show()
+                  finish()
+                }
+              })
+              setContentView(ScrollView(this).apply { addView(list) })
+            }
+          }
+          EOF
+
+      - name: Build signed APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "Secret KEYSTORE_BASE64 is missing"; exit 1; }
+          echo "$KEYSTORE_BASE64" | base64 -d > app/release.jks
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk CoCWidget.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$GITHUB_RUN_NUMBER" CoCWidget.apk --repo "$GITHUB_REPOSITORY" --title "test $GITHUB_RUN_NUMBER" --notes "test build"
