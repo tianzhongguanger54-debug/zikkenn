@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>画像補完工房</title>
+<style>
+@import url(https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;900&display=swap);
+:root{color-scheme:light dark;--bg:#eef3ea;--card:#fff;--ink:#1d3027;--line:#c4d3c4;--ac:#1f7a55;--warn:#b4541a;--c1:#ddd;--c2:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#14201a;--card:#1d2e25;--ink:#e6f0e8;--line:#365044;--ac:#2f9c6e;--warn:#ffad6b;--c1:#33423a;--c2:#27352e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.6 "Zen Maru Gothic",sans-serif;padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 24px);max-width:720px;margin-inline:auto}
+h1{font-weight:900;font-size:24px}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+summary{font-weight:900}
+button,select,input[type=text],.file{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+button.on,.go{background:var(--ac);border-color:var(--ac);color:#fff}
+.go{width:100%;font-weight:900;font-size:17px}button:disabled{opacity:.4}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.file{flex:1;text-align:center;cursor:pointer}.file input{position:absolute;opacity:0;width:1px}.file img{display:block;margin:auto;max-height:90px;max-width:100%}
+label.s{display:grid;grid-template-columns:6.5em 1fr 3.5em;gap:8px;align-items:center;min-height:40px}
+input[type=range]{width:100%;accent-color:var(--ac)}
+#wrap{overflow:auto;max-height:60vh;border-radius:10px;background:repeating-conic-gradient(var(--c1) 0 25%,var(--c2) 0 50%) 0 0/20px 20px}
+#cv{display:block}#msg{font-weight:900}.bad{color:var(--warn)}
+</style></head><body>
+<h1>画像補完工房</h1>
+<section>
+<div class="row">
+<label class="file">① 参考画像<input type="file" id="fr" accept="image/png,image/jpeg,image/webp"><img id="ir" alt=""></label>
+<label class="file">② 補完対象<input type="file" id="ft" accept="image/png,image/jpeg,image/webp"><img id="it" alt=""></label>
+</div>
+<button class="go" id="auto" disabled>③ 自動位置合わせ</button>
+<div id="msg" role="status">画像を2枚選んでください。</div>
+<label id="okl" hidden><input type="checkbox" id="ok"> 重ね表示で位置を確認したので補完する</label>
+</section>
+<section>
+<div class="row" id="views"><button data-v="over">重ね</button><button data-v="range">補完範囲</button><button data-v="after">補完後</button><button data-v="before">補完前</button></div>
+<div id="wrap"><canvas id="cv" width="300" height="200"></canvas></div>
+<label class="s">表示倍率<input type="range" id="zoom" min="50" max="500" value="100"><output></output></label>
+<label class="s">参考の濃さ<input type="range" id="op" min="0" max="100" value="50"><output></output></label>
+<div class="row"><button id="undo">元に戻す</button><button id="redo">やり直し</button></div>
+</section>
+<details><summary>位置の微調整・手動編集</summary>
+<label class="s">大きさ %<input type="range" id="ds" min="70" max="130" step=".5" value="100"><output></output></label>
+<label class="s">左右<input type="range" id="dx" min="-150" max="150" value="0"><output></output></label>
+<label class="s">上下<input type="range" id="dy" min="-150" max="150" value="0"><output></output></label>
+<label class="s">回転 °<input type="range" id="dr" min="-20" max="20" step=".5" value="0"><output></output></label>
+<div class="row" id="tools"><button data-t="pan" class="on">スクロール</button><button data-t="move">参考を動かす</button><button data-t="add">ブラシ</button><button data-t="del">消しゴム</button></div>
+<label class="s">ブラシ<input type="range" id="bs" min="2" max="150" value="30"><output></output></label>
+<div class="row"><button id="inv">範囲を反転</button><button id="none">全解除</button><button id="all">範囲を初期化</button></div>
+</details>
+<details><summary>色調整</summary>
+<label><input type="checkbox" id="col" checked> 補完部分の色を対象画像に合わせる</label>
+<label class="s">強さ %<input type="range" id="cs" min="0" max="100" value="100"><output></output></label>
+<label class="s">明るさ<input type="range" id="br" min="-80" max="80" value="0"><output></output></label>
+<label class="s">彩度 %<input type="range" id="sa" min="0" max="200" value="100"><output></output></label>
+<label class="s">色味 °<input type="range" id="hu" min="-180" max="180" value="0"><output></output></label>
+</details>
+<details><summary>キャンバス</summary>
+<label><input type="checkbox" id="fit" checked> はみ出す部分に合わせて自動で広げる</label>
+<label class="s">上の余白<input type="range" id="mt" min="0" max="500" value="0"><output></output></label>
+<label class="s">下の余白<input type="range" id="mb" min="0" max="500" value="0"><output></output></label>
+<label class="s">左の余白<input type="range" id="ml" min="0" max="500" value="0"><output></output></label>
+<label class="s">右の余白<input type="range" id="mr" min="0" max="500" value="0"><output></output></label>
+<label class="s">ふち除去<input type="range" id="trim" min="0" max="6" value="1"><output></output></label>
+<label><input type="checkbox" id="white"> 背景を白にする</label>
+</details>
+<section>
+<div class="row"><input type="text" id="name" value="critter" aria-label="ファイル名" style="flex:1;min-width:0"><select id="rar" aria-label="種類"><option>Standard</option><option>Rare</option></select></div>
+<div class="row"><button class="go" id="save" disabled>透過PNGを保存</button><button id="smask" disabled>マスクを保存</button></div>
+</section>
+<script>
+const $=id=>document.getElementById(id),cv=$('cv'),cx=cv.getContext('2d');
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const g=c=>c.getContext('2d',{willReadFrequently:true});
+let R,T,base,conf=0,view='over',tool='pan',edit=null,inverted=false,out,hist=[],hi=-1,G;
+
+async function load(file){
+ const url=URL.createObjectURL(file),im=new Image();im.src=url;await im.decode();
+ const k=Math.min(1,2048/Math.max(im.width,im.height)),c=mk(Math.round(im.width*k),Math.round(im.height*k));
+ g(c).drawImage(im,0,0,c.width,c.height);
+ const d=g(c).getImageData(0,0,c.width,c.height),p=d.data,w=c.width,h=c.height;
+ let clear=false;for(let i=3;i<p.length;i+=4)if(p[i]<250){clear=true;break}
+ if(!clear){ // 単色背景を四隅から透明化
+  const seen=new Uint8Array(w*h),st=[0,w-1,w*(h-1),w*h-1],key=st.map(i=>[p[i*4],p[i*4+1],p[i*4+2]]);
+  while(st.length){const i=st.pop();if(seen[i])continue;seen[i]=1;
+   if(!key.some(k=>Math.abs(p[i*4]-k[0])+Math.abs(p[i*4+1]-k[1])+Math.abs(p[i*4+2]-k[2])<36))continue;
+   p[i*4+3]=0;const x=i%w;if(x)st.push(i-1);if(x<w-1)st.push(i+1);if(i>=w)st.push(i-w);if(i<w*(h-1))st.push(i+w)}
+  g(c).putImageData(d,0,0)}
+ return {c,d,w,h,url}
+}
+// 縮小して輪郭・内部の模様・距離マップを作る
+function feat(src){
+ const k=160/Math.max(src.w,src.h),w=Math.max(3,Math.round(src.w*k)),h=Math.max(3,Math.round(src.h*k)),c=mk(w,h);
+ g(c).drawImage(src.c,0,0,w,h);const p=g(c).getImageData(0,0,w,h).data,n=w*h;
+ const a=new Uint8Array(n),L=new Float32Array(n),E=new Float32Array(n),dist=new Float32Array(n).fill(99);
+ let x0=w,y0=h,x1=0,y1=0;
+ for(let i=0;i<n;i++){a[i]=p[i*4+3]>100;L[i]=.3*p[i*4]+.6*p[i*4+1]+.1*p[i*4+2];
+  if(a[i]){const x=i%w,y=i/w|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}}
+ const edge=[],inner=[],cnt=[0,0,0,0];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;if(!a[i])continue;
+  if(x==x0)cnt[0]++;if(x==x1)cnt[1]++;if(y==y0)cnt[2]++;if(y==y1)cnt[3]++;
+  if(!x||!y||x==w-1||y==h-1||!a[i-1]||!a[i+1]||!a[i-w]||!a[i+w]){edge.push([x,y]);dist[i]=0}
+  else{E[i]=Math.min(1,(Math.abs(L[i+1]-L[i-1])+Math.abs(L[i+w]-L[i-w]))/120);inner.push([x,y,E[i]])}}
+ for(let pass=0;pass<2;pass++)for(let j=0;j<n;j++){const i=pass?n-1-j:j,s=pass?-1:1,x=i%w;
+  for(const [o,dx,c2] of [[1,1,1],[w,0,1],[w+1,1,1.4],[w-1,-1,1.4]]){const q=i-s*o,xx=x-s*dx;if(q>=0&&q<n&&xx>=0&&xx<w)dist[i]=Math.min(dist[i],dist[q]+c2)}}
+ // 直線で切れた辺は輪郭の照合から除く
+ const bw=x1-x0+1,bh=y1-y0+1,cut=[cnt[0]>bh*.12,cnt[1]>bh*.12,cnt[2]>bw*.12,cnt[3]>bw*.12];
+ const real=edge.filter(([x,y])=>!(cut[0]&&x<=x0+1||cut[1]&&x>=x1-1||cut[2]&&y<=y0+1||cut[3]&&y>=y1-1));
+ const thin=(l,m)=>l.filter((_,i)=>i%Math.ceil(l.length/m||1)==0);
+ return {k,w,h,a,E,dist,x0,y0,bw,bh,edge:thin(real,220),inner:thin(inner,300)}
+}
+function score([s,x,y,r],A,B){
+ const co=Math.cos(r)/s,si=Math.sin(r)/s,rx=B.x0+B.bw/2,ry=B.y0+B.bh/2;
+ const at=(px,py)=>{const X=Math.round(rx+co*(px-x)+si*(py-y)),Y=Math.round(ry-si*(px-x)+co*(py-y));return X<0||Y<0||X>=B.w||Y>=B.h?-1:Y*B.w+X};
+ let ch=0,hit=0;for(const [px,py] of A.edge){const i=at(px,py);if(i>=0){const d=B.dist[i]*s;ch+=Math.exp(-d/2.5);if(d<=2.5)hit++}}
+ let inc=0,a=0,b=0,aa=0,bb=0,ab=0,n=A.inner.length||1;
+ for(const [px,py,e] of A.inner){const i=at(px,py);let f=0;if(i>=0){inc+=B.a[i];f=B.E[i]}a+=e;b+=f;aa+=e*e;bb+=f*f;ab+=e*f}
+ const ncc=(ab-a*b/n)/Math.sqrt((aa-a*a/n)*(bb-b*b/n)+1e-9),m=A.edge.length||1;inc/=n;
+ return {v:.45*ch/m+.3*ncc+.25*inc,c:A.edge.length<20?0:.55*hit/m+.2*Math.max(0,ncc)+.25*inc}
+}
+function align(){
+ const A=feat(T),B=feat(R),s0=A.bh/B.bh,mx=A.x0+A.bw/2,my=A.y0+A.bh/2;let top=[];
+ for(let q=.7;q<=1.65;q*=1.04){const s=s0*q,sx=Math.max(0,s*B.bw-A.bw)/2+A.bw*.12,sy=Math.max(0,s*B.bh-A.bh)/2+A.bh*.1;
+  for(let x=mx-sx;x<=mx+sx;x+=3)for(let y=my-sy;y<=my+sy;y+=3){const p=[s,x,y,0],v=score(p,A,B).v;
+   if(top.length<12||v>top[11].v){top.push({p,v});top.sort((a,b)=>b.v-a.v);top.length=Math.min(12,top.length)}}}
+ let best=top[0];
+ for(const t of top){let {p,v}=t,st=[p[0]*.03,2,2,.07];
+  for(let it=0;it<40;it++){let moved=false;for(let j=0;j<4;j++)for(const d of [1,-1]){const q=p.slice();q[j]+=d*st[j];const u=score(q,A,B).v;if(u>v){v=u;p=q;moved=true}}
+   if(!moved)st=st.map(z=>z*.6)}
+  if(v>best.v)best={p,v}}
+ const [s,x,y,r]=best.p;
+ base={s:s*B.k/A.k,x:x/A.k,y:y/A.k,r,rx:(B.x0+B.bw/2)/B.k,ry:(B.y0+B.bh/2)/B.k};
+ conf=score(best.p,A,B).c;
+}
+const low=()=>conf<.6&&!$('ok').checked;
+function params(){return {s:base.s*$('ds').value/100,x:base.x+ +$('dx').value,y:base.y+ +$('dy').value,r:base.r+$('dr').value*Math.PI/180}}
+// キャンバス寸法と参考画像の配置
+function layout(){
+ const P=params();let l=+$('ml').value,t=+$('mt').value,r=+$('mr').value,b=+$('mb').value;
+ if($('fit').checked){const d=R.d.data;let a=R.w,c=R.h,e=0,f=0;
+  if(!R.box){for(let y=0;y<R.h;y++)for(let x=0;x<R.w;x++)if(d[(y*R.w+x)*4+3]>20){a=Math.min(a,x);e=Math.max(e,x+1);c=Math.min(c,y);f=Math.max(f,y+1)}R.box=[a,c,e,f]}
+  [a,c,e,f]=R.box;
+  for(const [u,v] of [[a,c],[e,c],[a,f],[e,f]]){const X=(u-base.rx)*P.s,Y=(v-base.ry)*P.s,px=P.x+X*Math.cos(P.r)-Y*Math.sin(P.r),py=P.y+X*Math.sin(P.r)+Y*Math.cos(P.r);
+   l=Math.max(l,Math.ceil(-px));t=Math.max(t,Math.ceil(-py));r=Math.max(r,Math.ceil(px-T.w));b=Math.max(b,Math.ceil(py-T.h))}}
+ const lim=v=>Math.min(v,1000);l=lim(l);t=lim(t);r=lim(r);b=lim(b);
+ return {P,l,t,w:T.w+l+r,h:T.h+t+b}
+}
+function placed(L){const c=mk(L.w,L.h),x=g(c);x.translate(L.l+L.P.x,L.t+L.P.y);x.rotate(L.P.r);x.scale(L.P.s,L.P.s);x.drawImage(R.c,-base.rx,-base.ry);return c}
+function morph(m,w,h,r,max){for(const [step,len,lines,jump] of [[1,w,h,w],[w,h,w,1]]){const s=m.slice();
+ for(let j=0;j<lines;j++)for(let i=0;i<len;i++){let v=s[j*jump+i*step];for(let o=Math.max(0,i-r);o<=Math.min(len-1,i+r);o++){const u=s[j*jump+o*step];if(max?u>v:u<v)v=u}m[j*jump+i*step]=v}}}
+function compose(){
+ const L=layout(),{w,h,l,t}=L,ref=placed(L),rd=g(ref).getImageData(0,0,w,h),p=rd.data;
+ const tc=mk(w,h);g(tc).drawImage(T.c,l,t);const td=g(tc).getImageData(0,0,w,h),q=td.data,n=w*h;
+ // 重なる部分から「参考の色→対象の色」の対応表を作る
+ const map=new Map(),all=[0,0,0,0],key=i=>(p[i]>>4)<<8|(p[i+1]>>4)<<4|p[i+2]>>4;
+ for(let i=0;i<n*4;i+=4)if(p[i+3]>250&&q[i+3]>250){const k=key(i);let m=map.get(k);if(!m)map.set(k,m=[0,0,0,0]);
+  for(let j=0;j<3;j++){const d=q[i+j]-p[i+j];m[j]+=d;all[j]+=d}m[3]++;all[3]++}
+ if(!edit||edit.w!=w||edit.h!=h||edit.l!=l||edit.t!=t){const e=new Int8Array(n);if(edit)for(let y=0;y<edit.h;y++)for(let x=0;x<edit.w;x++){const X=x-edit.l+l,Y=y-edit.t+t;if(X>=0&&Y>=0&&X<w&&Y<h)e[Y*w+X]=edit.m[y*edit.w+x]}edit={m:e,w,h,l,t}}
+ const m=new Uint8Array(n);for(let i=0;i<n;i++)m[i]=p[i*4+3]>0&&q[i*4+3]<250;
+ const tr=+$('trim').value;if(tr){const o=m.slice();morph(o,w,h,tr,false);morph(o,w,h,tr,true);for(let i=0;i<n;i++)m[i]&=o[i]}
+ for(let i=0;i<n;i++){if(inverted)m[i]=!m[i]&&p[i*4+3]>0&&q[i*4+3]<250;if(edit.m[i])m[i]=edit.m[i]>0&&p[i*4+3]>0}
+ const k=$('col').checked?$('cs').value/100:0,br=+$('br').value,sa=$('sa').value/100,a=$('hu').value*Math.PI/180,co=Math.cos(a),si=Math.sin(a)/Math.sqrt(3),u=(1-co)/3;
+ for(let i=0;i<n*4;i+=4){if(!m[i/4]){p[i+3]=0;continue}
+  let c=map.get(key(i));if(!c||c[3]<3)c=all;
+  let [r,gg,b]=[0,1,2].map(j=>p[i+j]+(c[3]?c[j]/c[3]*k:0));
+  [r,gg,b]=[r*(co+u)+gg*(u-si)+b*(u+si),r*(u+si)+gg*(co+u)+b*(u-si),r*(u-si)+gg*(u+si)+b*(co+u)];
+  const Y=.3*r+.6*gg+.1*b;p[i]=Y+(r-Y)*sa+br;p[i+1]=Y+(gg-Y)*sa+br;p[i+2]=Y+(b-Y)*sa+br}
+ const add=mk(w,h);g(add).putImageData(rd,0,0);
+ const res=mk(w,h),x=g(res);x.drawImage(tc,0,0);x.globalCompositeOperation='destination-over';x.drawImage(add,0,0);
+ if($('white').checked){x.fillStyle='#fff';x.fillRect(0,0,w,h)}
+ G={L,ref,tc,add,res};
+}
+function paint(){
+ if(!G)return;const {L,ref,tc,add,res}=G;cv.width=L.w;cv.height=L.h;
+ if(view=='before')cx.drawImage(tc,0,0);
+ else if(view=='after')cx.drawImage(low()?tc:res,0,0);
+ else{cx.drawImage(tc,0,0);
+  if(view=='over'){cx.globalAlpha=$('op').value/100;cx.drawImage(ref,0,0)}
+  else{const c=mk(L.w,L.h),x=g(c);x.drawImage(add,0,0);x.globalCompositeOperation='source-in';x.fillStyle='#ff2d95';x.fillRect(0,0,L.w,L.h);cx.drawImage(c,0,0)}
+  cx.globalAlpha=1}
+ size()
+}
+const size=()=>{cv.style.width=$('zoom').value+'%'};
+let timer;
+function update(){document.querySelectorAll('.s input').forEach(e=>e.nextElementSibling.value=e.value);
+ document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==view));
+ if(!base)return;clearTimeout(timer);timer=setTimeout(()=>{compose();paint();$('save').disabled=$('smask').disabled=low()},30)}
+const ids=['ds','dx','dy','dr','col','cs','br','sa','hu','fit','mt','mb','ml','mr','trim','white'];
+function snap(){hist.length=++hi;hist.push({v:ids.map(i=>$(i).type=='checkbox'?$(i).checked:$(i).value),e:edit&&{...edit,m:edit.m.slice()},inverted});if(hist.length>15){hist.shift();hi--}}
+function restore(d){const s=hist[hi+d];if(!s)return;hi+=d;ids.forEach((id,i)=>$(id)[$(id).type=='checkbox'?'checked':'value']=s.v[i]);edit=s.e&&{...s.e,m:s.e.m.slice()};inverted=s.inverted;update()}
+$('undo').onclick=()=>restore(-1);$('redo').onclick=()=>restore(1);
+ids.forEach(i=>{$(i).oninput=update;$(i).onchange=snap});
+$('op').oninput=()=>{view='over';update()};$('zoom').oninput=()=>{size();document.querySelector('#zoom+output').value=$('zoom').value};
+$('ok').onchange=()=>{view='after';update()};
+for(const [f,i] of [['fr','ir'],['ft','it']])$(f).onchange=async e=>{const file=e.target.files[0];if(!file)return;
+ try{const s=await load(file);$(i).src=s.url;f=='fr'?R=s:T=s;if(f=='ft')$('name').value=file.name.replace(/\.\w+$/,'')}catch{return $('msg').textContent='この画像は読み込めませんでした。PNG・JPEG・WebPを選んでください。'}
+ base=G=edit=null;$('save').disabled=$('smask').disabled=true;$('auto').disabled=!(R&&T);if(R&&T)$('msg').textContent='「自動位置合わせ」を押してください。'};
+$('auto').onclick=()=>{$('msg').textContent='位置を探しています…';setTimeout(()=>{
+ align();['ds','dx','dy','dr'].forEach(i=>$(i).value=i=='ds'?100:0);edit=null;inverted=false;$('ok').checked=false;hist=[];hi=-1;
+ const bad=conf<.6;$('okl').hidden=!bad;$('msg').className=bad?'bad':'';
+ $('msg').textContent=`信頼度 ${Math.round(conf*100)}%　`+(bad?'共通部分が少ないか、ポーズが違う可能性があります。重ね表示で確認してください。':'位置が合いました。');
+ view=bad?'over':'after';update();setTimeout(snap,80)},50)};
+$('views').onclick=e=>{if(e.target.dataset.v){view=e.target.dataset.v;update()}};
+$('tools').onclick=e=>{const t=e.target.dataset.t;if(!t)return;tool=t;[...$('tools').children].forEach(b=>b.classList.toggle('on',b==e.target));cv.style.touchAction=t=='pan'?'auto':'none';if(t=='add'||t=='del')view='range';if(t=='move')view='over';update()};
+let last;
+const pos=e=>{const r=cv.getBoundingClientRect(),k=cv.width/r.width;return [(e.clientX-r.left)*k,(e.clientY-r.top)*k]};
+function brush([x,y]){const r=+$('bs').value,v=tool=='add'?1:-1;
+ for(let j=Math.max(0,y-r|0);j<Math.min(edit.h,y+r);j++)for(let i=Math.max(0,x-r|0);i<Math.min(edit.w,x+r);i++)if((i-x)**2+(j-y)**2<=r*r)edit.m[j*edit.w+i]=v;
+ cx.fillStyle=v>0?'#ff2d9588':'#0008';cx.beginPath();cx.arc(x,y,r,0,7);cx.fill()}
+cv.onpointerdown=e=>{if(!G||tool=='pan')return;cv.setPointerCapture(e.pointerId);last=pos(e);if(tool!='move')brush(last)};
+cv.onpointermove=e=>{if(!last)return;const p=pos(e);if(tool=='move'){for(const [i,j] of [['dx',0],['dy',1]])$(i).value=+$(i).value+Math.round(p[j]-last[j]);if(Math.abs(p[0]-last[0])+Math.abs(p[1]-last[1])>=1){last=p;update()}}else{brush(p);last=p}};
+cv.onpointerup=cv.onpointercancel=()=>{if(last){last=null;update();snap()}};
+const fill=v=>{if(!edit)return;edit.m.fill(v);inverted=false;view='range';update();snap()};
+$('none').onclick=()=>fill(-1);$('all').onclick=()=>fill(0);
+$('inv').onclick=()=>{if(!edit)return;inverted=!inverted;edit.m.fill(0);view='range';update();snap()};
+function save(c,suffix){c.toBlob(async b=>{const name=`${$('name').value||'critter'}_${$('rar').value}${suffix}.png`,f=new File([b],name,{type:'image/png'});
+ if(/iP(hone|ad)|Android/.test(navigator.userAgent)&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name=='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()},'image/png')}
+$('save').onclick=()=>{compose();save(G.res,'')};
+$('smask').onclick=()=>{const c=mk(G.L.w,G.L.h),x=g(c);x.drawImage(G.add,0,0);x.globalCompositeOperation='source-in';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.globalCompositeOperation='destination-over';x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);save(c,'_mask')};
+update();
+</script></body></html>
