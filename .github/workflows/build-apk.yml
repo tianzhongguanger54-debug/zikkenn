@@ -44,13 +44,15 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
+            <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
             <application android:label="CoC Widget" android:icon="@mipmap/ic_launcher">
-              <activity android:name=".MainActivity" android:exported="true">
+              <activity android:name=".MainActivity" android:launchMode="singleTop" android:exported="true">
                 <intent-filter>
                   <action android:name="android.intent.action.MAIN"/>
                   <category android:name="android.intent.category.LAUNCHER"/>
                 </intent-filter>
               </activity>
+              <receiver android:name=".UpdateReceiver" android:exported="false"/>
               <receiver android:name=".CocWidget" android:exported="false">
                 <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
                 <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/>
@@ -88,16 +90,16 @@ jobs:
           input,select{box-sizing:border-box;width:100%;padding:12px;margin:4px 0;border:2px solid #e6e5f0;border-radius:12px;font-size:15px}.row{display:flex;align-items:center;gap:6px;border-bottom:1px solid #e6e5f0;padding:8px 0}.row span{flex:1;word-break:break-all}small{color:#777b99}
           </style><header><small style="color:#ddd">MONSABA WIDGET CUSTOMIZE</small><h1>Clash Of Critters</h1>ウィジェット設定</header><main id="m"></main><script>
           const C=JSON.parse(App.load()),$=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-          let D=null,IM=null,T=null,el='すべて',st='すべて',q='',pg=0,band=0;
+          let Z=false,D=null,IM=null,T=null,el='すべて',st='すべて',q='',pg=0,band=0;
           const TILES=['メイン','課金','ゾンビラッシュ','今週のバフ','ボスラリー','メイン（予定）'];
           const save=()=>App.save(JSON.stringify(C));
           const page=(title,h)=>{$('m').innerHTML='<button onclick="home()">← 設定トップへ</button><h2>'+title+'</h2>'+h};
-          function home(){D=null;$('m').innerHTML='<h2>設定メニュー</h2><div class="grid">'+[['tata','🐾','タタ選択'],['msg','💬','一言メッセージ'],['link','🔗','ショートカット管理'],['tile','🧩','タイル選択'],['design','🎨','デザイン管理']].map(x=>`<div class="card" onclick="${x[0]}()"><h1>${x[1]}</h1><b>${x[2]}</b></div>`).join('')+'</div>'}
+          function home(){D=null;const u=JSON.parse(App.update(false));$('m').innerHTML=(u.latest>u.cur?'<button class="main" onclick="upd()">更新があります！ここをタップ</button>':'')+'<h2>設定メニュー</h2><div class="grid">'+[['tata','🐾','タタ選択'],['msg','💬','一言メッセージ'],['link','🔗','ショートカット管理'],['tile','🧩','タイル選択'],['design','🎨','デザイン管理'],['news','📢','お知らせ'],['manual','📖','説明書'],['upd','⬆️','アプリの更新']].map(x=>`<div class="card" onclick="${x[0]}()"><h1>${x[1]}</h1><b>${x[2]}</b></div>`).join('')+'</div>'}
           function tata(){if(!T)T=JSON.parse(App.list());if(D)return cond();page('🐾 タタ選択',`<small>タップするたびに 普通✓ → ピカピカ✨ → 解除</small><div class="card"><b>固定するタタリ ${C.team.length} / 4体</b><br><small>${C.team.map(k=>esc(k.replace('*','✨'))).join('・')}</small><br><button onclick="C.team=[];tata()">選択をすべて解除</button></div><div class="card"><input placeholder="タタリ名で検索…" value="${esc(q)}" onchange="q=this.value;pg=0;grid()"><div id="f"></div></div><div id="g"></div>`);grid()}
-          function grid(){const chips=(a,cur,v)=>a.map(x=>`<button class="${x==cur?'on':''}" onclick="${v}='${x}';pg=0;grid()">${x}</button>`).join('');$('f').innerHTML='属性<br>'+chips(['すべて','水','火','草','岩','雷'],el,'el')+'<br>進化段階<br>'+chips(['すべて','T1','T2','T3','T4'],st,'st');
-          const a=T.filter(t=>(el=='すべて'||t.e==el)&&(st=='すべて'||t.t==st)&&t.n.includes(q)),n=Math.max(1,Math.ceil(a.length/12));pg=Math.min(Math.max(pg,0),n-1);
-          $('g').innerHTML='<div class="grid three">'+a.slice(pg*12,pg*12+12).map(t=>{const L=D?D.tatari:C.team,k=D?t.id:t.n,b=L.includes(k+'?'),s=L.includes(k+'*'),on=b||s||L.includes(k);return `<div class="card ${on?'sel':''}" data-n="${esc(t.n)}" onclick="choose(this.dataset.n)"><img src="${esc(t.img)}"><br><b>${esc(t.n)}${b?' 両方':s?'✨':on?' ✓':''}</b><br><small>${t.e}・${t.t}</small></div>`}).join('')+`</div><div class="row"><button onclick="pg--;grid()">前へ</button><span style="text-align:center">${pg+1} / ${n} ページ・${a.length}体</span><button onclick="pg++;grid()">次へ</button></div><button class="main" onclick="D?form():save()">${D?'条件を決定':'タタ選択を保存'}</button>`}
-          function pick(n){const i=C.team.findIndex(k=>k.replace('*','')==n);if(i<0){if(C.team.length<4)C.team.push(n)}else if(C.team[i]==n)C.team[i]=n+'*';else C.team.splice(i,1);const y=scrollY;tata();scrollTo(0,y)}
+          function grid(){const chips=(a,cur,v)=>a.map(x=>`<button class="${x==cur?'on':''}" onclick="${v}='${x}';pg=0;grid()">${x}</button>`).join('');$('f').innerHTML='属性<br>'+chips(['すべて','水','火','草','岩','雷'].concat(Z?['無']:[]),el,'el')+'<br>'+(Z?'区分':'進化段階')+'<br>'+chips(Z?['すべて','ノーマル','ボス']:['すべて','T1','T2','T3','T4'],st,'st')+`<button onclick="Z=!Z;el=st='すべて';pg=0;grid()">${Z?'タタ':'ゾンビ'}</button>`;
+          const a=T.filter(t=>t.z==Z&&(el=='すべて'||t.e==el)&&(st=='すべて'||t.t==st)&&t.n.includes(q)),n=Math.max(1,Math.ceil(a.length/12));pg=Math.min(Math.max(pg,0),n-1);
+          $('g').innerHTML='<div class="grid three">'+a.slice(pg*12,pg*12+12).map(t=>{const L=D?D.tatari:C.team,k=D?t.id:t.n,b=L.includes(k+'?'),s=L.includes(k+'*'),on=b||s||L.includes(k);return `<div class="card ${on?'sel':''}" data-n="${esc(t.n)}" onclick="choose(this.dataset.n)"><img src="${esc(t.img)}"><br><b>${esc(t.n)}${b?' 両方':s?'✨':on?' ✓':''}</b><br><small>${t.e}・${t.t}</small></div>`}).join('')+`</div><div class="row"><button onclick="pg--;grid()">前へ</button><span style="text-align:center">${pg+1} / ${n} ページ・${a.length}体</span><button onclick="pg++;grid()">次へ</button></div><button class="main" onclick="D?themeForm():save()">${D?'条件を決定':'タタ選択を保存'}</button>`}
+          function pick(n){const i=C.team.findIndex(k=>k.replace('*','')==n);if(i<0){if(C.team.length<4)C.team.push(n)}else if(C.team[i]==n&&!(T.find(t=>t.n==n)||{}).z)C.team[i]=n+'*';else C.team.splice(i,1);const y=scrollY;tata();scrollTo(0,y)}
           function msg(){const a=C.msgs[band];page('💬 一言メッセージ',`<div class="card"><select onchange="band=+this.value;msg()">${['朝（6:00〜10:00）','昼（10:00〜16:00）','夕方（16:00〜19:00）','夜（19:00〜24:00）','深夜（0:00〜6:00）'].map((x,i)=>`<option value="${i}" ${i==band?'selected':''}>${x}</option>`).join('')}</select>${a.map((x,i)=>`<div class="row"><span>${esc(x)}</span><button onclick="edit(${i})">編集</button><button onclick="C.msgs[band].splice(${i},1);save();msg()">削除</button></div>`).join('')}<input id="new" placeholder="追加する文章を入力…"><button class="main" onclick="if($('new').value.trim()){C.msgs[band].push($('new').value.trim());save();msg()}">メッセージを追加</button></div>`)}
           function edit(i){const r=document.querySelectorAll('.row')[i];r.innerHTML=`<input value="${esc(C.msgs[band][i])}"><button>OK</button>`;r.lastChild.onclick=()=>{C.msgs[band][i]=r.firstChild.value;save();msg()}}
           let ed=-1;
@@ -108,14 +110,26 @@ jobs:
           function tile(){page('🧩 タイル選択',`<small>タップした順に並びます。足りない分は標準タイルが入ります。</small><div class="card">${TILES.map((x,i)=>{const k=C.tiles.indexOf(i);return `<div class="row"><span>${x}</span><button onclick="order(${i})">${k<0?'選ぶ':(k+1)+'番目 ✓'}</button></div>`}).join('')}</div><button class="main" onclick="fill()">タイルを保存</button>`)}
           function order(i){const k=C.tiles.indexOf(i);k<0?C.tiles.push(i):C.tiles.splice(k,1);tile()}
           function fill(){TILES.forEach((x,i)=>{if(!C.tiles.includes(i))C.tiles.push(i)});save();tile()}
-          function cond(){$('m').innerHTML=`<button onclick="form()">← デザインに戻る</button><h2>条件のタタリ</h2><small>普通✓ → ピカピカ✨ → 両方 → 解除</small><div class="card"><input placeholder="タタリ名で検索…" value="${esc(q)}" onchange="q=this.value;pg=0;grid()"><div id="f"></div></div><div id="g"></div>`;grid()}
-          function choose(n){if(!D)return pick(n);const id=T.find(t=>t.n==n).id,L=D.tatari,i=L.findIndex(k=>k.replace(/[*?]$/,'')==id);if(i<0)L.push(id);else if(L[i]==id)L[i]=id+'*';else if(L[i]==id+'*')L[i]=id+'?';else L.splice(i,1);const y=scrollY;cond();scrollTo(0,y)}
-          function design(){D=null;C.themes=C.themes||[];page('🎨 デザイン管理',`<div class="card">${C.themes.map((t,i)=>`<div class="row"><span>${esc(t.name)}</span><button onclick="D=JSON.parse(JSON.stringify(C.themes[${i}]));form()">編集</button><button onclick="C.themes.splice(${i},1);save();design()">削除</button></div>`).join('')||'追加デザインはまだありません'}</div><button class="main" onclick="D={id:'theme-'+Date.now(),name:'',color1:'#d5f0f1',color2:'#cde8d7',imageURL:'',tatari:[],counts:[]};form()">新しいデザインを追加</button><button class="main" onclick="App.copy(JSON.stringify({themes:C.themes,tiles:JSON.parse(App.remote()).tiles||[]},null,2))">配信用JSONをコピー</button><button onclick="gallery(false)">配布画像一覧</button><h3>GitHubで配信中</h3><div class="card">${(JSON.parse(App.remote()).themes||[]).map(t=>`<div class="row"><span>${esc(t.name||'追加デザイン')}</span></div>`).join('')||'なし'}</div>`)}
+          function cond(){$('m').innerHTML=`<button onclick="themeForm()">← デザインに戻る</button><h2>条件のタタリ</h2><small>普通✓ → ピカピカ✨ → 両方 → 解除</small><div class="card"><input placeholder="タタリ名で検索…" value="${esc(q)}" onchange="q=this.value;pg=0;grid()"><div id="f"></div></div><div id="g"></div>`;grid()}
+          function choose(n){if(!D)return pick(n);const id=T.find(t=>t.n==n).id,L=D.tatari,i=L.findIndex(k=>k.replace(/[*?]$/,'')==id);if(i<0)L.push(id);else if(L[i]==id&&!(T.find(t=>t.n==n)||{}).z)L[i]=id+'*';else if(L[i]==id+'*')L[i]=id+'?';else L.splice(i,1);const y=scrollY;cond();scrollTo(0,y)}
+          function design(){D=null;C.themes=C.themes||[];page('🎨 デザイン管理',`<div class="card">${C.themes.map((t,i)=>`<div class="row"><span>${esc(t.name)}</span><button onclick="up(${i})">↑</button><button onclick="D=JSON.parse(JSON.stringify(C.themes[${i}]));themeForm()">編集</button><button onclick="C.themes.splice(${i},1);save();design()">削除</button></div>`).join('')||'追加デザインはまだありません'}</div><button class="main" onclick="D={id:'theme-'+Date.now(),name:'',color1:'#d5f0f1',color2:'#cde8d7',imageURL:'',tatari:[],counts:[]};themeForm()">新しいデザインを追加</button><button class="main" onclick="App.copy(JSON.stringify({themes:C.themes,tiles:JSON.parse(App.remote()).tiles||[]},null,2))">配信用JSONをコピー</button><button onclick="gallery(false)">配布画像一覧</button><h3>GitHubで配信中</h3><div class="card">${(JSON.parse(App.remote()).themes||[]).map(t=>`<div class="row"><span>${esc(t.name||'追加デザイン')}</span></div>`).join('')||'なし'}</div>`)}
           const SW=['#d5f0f1','#cde8d7','#fce5d6','#e8ddf5','#f5c7a8','#bde8e8','#20264d','#392c60'];
-          function form(){const color=k=>`<input value="${esc(D[k])}" onchange="D.${k}=this.value;form()"><div>${SW.map(c=>`<button style="background:${c};width:30px;height:30px" onclick="D.${k}='${c}';form()"></button>`).join('')}</div>`;page('デザインを編集',`<div class="card">名前<input value="${esc(D.name)}" onchange="D.name=this.value">背景色1${color('color1')}背景色2${color('color2')}背景画像のURL<input value="${esc(D.imageURL)}" onchange="D.imageURL=this.value.trim();form()"><button onclick="gallery(true)">配布画像から選ぶ</button><br>条件：${D.tatari.length}体選択<br><button onclick="tata()">タタリを選ぶ</button><br>反映する体数（未選択なら最大数）<br>${[1,2,3,4].map(n=>`<button class="${D.counts.includes(n)?'on':''}" onclick="D.counts.includes(${n})?D.counts.splice(D.counts.indexOf(${n}),1):D.counts.push(${n});form()">${n}体</button>`).join('')}</div>プレビュー<div class="card" style="background:linear-gradient(135deg,${esc(D.color1)},${esc(D.color2)})">${D.imageURL?`<img style="width:100%;border-radius:14px" src="${esc(D.imageURL)}">`:'通常の背景画像'}</div><button class="main" onclick="keep()">このデザインを保存</button>`)}
+          function themeForm(){setTimeout(()=>{const p=document.getElementById('pv');if(p&&D)p.innerHTML='<img style="width:100%" src="'+App.preview(JSON.stringify(D))+'">'},50);const color=k=>`<input value="${esc(D[k])}" onchange="D.${k}=this.value;themeForm()"><div>${SW.map(c=>`<button style="background:${c};width:30px;height:30px" onclick="D.${k}='${c}';themeForm()"></button>`).join('')}</div>`;page('デザインを編集',`<div class="card">名前<input value="${esc(D.name)}" onchange="D.name=this.value">背景色1${color('color1')}背景色2${color('color2')}背景画像のURL<input value="${esc(D.imageURL)}" onchange="D.imageURL=this.value.trim();themeForm()"><button onclick="gallery(true)">配布画像から選ぶ</button><br>文字の色 <button class="${D.textColor?'':'on'}" onclick="D.textColor='';themeForm()">自動</button><input type="color" value="${D.textColor||'#ffffff'}" onchange="D.textColor=this.value;themeForm()"><br>条件：${D.tatari.length}体選択<br><button onclick="tata()">タタリを選ぶ</button><br>反映する体数（未選択なら最大数）<br>${[1,2,3,4].map(n=>`<button class="${D.counts.includes(n)?'on':''}" onclick="D.counts.includes(${n})?D.counts.splice(D.counts.indexOf(${n}),1):D.counts.push(${n});themeForm()">${n}体</button>`).join('')}</div>プレビュー<div id="pv">読み込み中…</div><button class="main" onclick="keep()">このデザインを保存</button>`)}
           function keep(){if(!D.tatari.length){$('m').insertAdjacentHTML('beforeend','<b>条件のタタリを1体以上選んでね</b>');return}D.name=D.name||'追加デザイン';const i=C.themes.findIndex(t=>t.id==D.id);i<0?C.themes.push(D):C.themes[i]=D;save();design()}
-          function gallery(sel){IM=IM&&IM.length?IM:JSON.parse(App.images());$('m').innerHTML=`<button onclick="${sel?'form()':'design()'}">← 戻る</button><h2>配布画像一覧</h2>${IM.length?'':'取得できませんでした。時間をおいて試してね。'}`+IM.map((u,i)=>`<div class="card"><img loading="lazy" style="width:100%" src="${esc(u)}"><br><button onclick="App.copy(IM[${i}])">URLをコピー</button>${sel?`<button onclick="D.imageURL=IM[${i}];form()">この画像を使う</button>`:''}</div>`).join('')}
-          home();
+          function gallery(sel){IM=IM&&IM.length?IM:JSON.parse(App.images());$('m').innerHTML=`<button onclick="${sel?'themeForm()':'design()'}">← 戻る</button><h2>配布画像一覧</h2>${IM.length?'':'取得できませんでした。時間をおいて試してね。'}`+IM.map((u,i)=>`<div class="card"><img loading="lazy" style="width:100%" src="${esc(u)}"><br><button onclick="App.copy(IM[${i}])">URLをコピー</button>${sel?`<button onclick="D.imageURL=IM[${i}];themeForm()">この画像を使う</button>`:''}</div>`).join('')}
+          const remoteTiles=()=>JSON.parse(App.remote()).tiles||[];
+          function allTiles(){return TILES.map((n,i)=>[i,n]).concat(remoteTiles().concat(C.myTiles).map(t=>[t.id,(t.emoji||'⭐️')+' '+(t.title||'タイル')]))}
+          function tile(){page('🧩 タイル選択',`<small>6個まで。選び直すときは先に外してね。</small><div class="card">${allTiles().map((x,n)=>{const k=C.tiles.indexOf(x[0]);return `<div class="row"><span>${esc(x[1])}</span><button onclick="order(${n})">${k<0?'選ぶ':(k+1)+'番目 ✓'}</button></div>`}).join('')}</div><button class="main" onclick="fill()">タイルを保存</button>${mine()}`)}
+          function order(n){const all=allTiles(),id=all[n][0];C.tiles=C.tiles.filter(v=>all.some(x=>x[0]===v));const k=C.tiles.indexOf(id);if(k>=0)C.tiles.splice(k,1);else if(C.tiles.length<6)C.tiles.push(id);tile()}
+          function fill(){TILES.forEach((x,i)=>{if(C.tiles.length<6&&!C.tiles.includes(i))C.tiles.push(i)});save();tile()}
+          function up(i){if(i>0){[C.themes[i-1],C.themes[i]]=[C.themes[i],C.themes[i-1]];save();design()}}
+          function mine(){return `<div class="card"><b>自分のタイルを作る</b><select id="mt"><option value="text">文字</option><option value="countdown">カウントダウン</option><option value="cycle">順番に切り替え</option></select><input id="mn" placeholder="タイトル"><input id="me" placeholder="絵文字（空欄は⭐️）"><input id="mx" placeholder="文章（文字・カウントダウン用）">日時<input id="ms" type="datetime-local">何時間ごと<input id="mh" type="number" value="24"><textarea id="mi" rows="3" style="width:100%" placeholder="切り替える内容（1行に1つ）"></textarea><button class="main" onclick="addTile()">タイルを追加</button>${C.myTiles.map((t,i)=>`<div class="row"><span>${esc(t.title)}</span><button onclick="C.myTiles.splice(${i},1);save();tile()">削除</button></div>`).join('')}</div>`}
+          function addTile(){const v=k=>$(k).value.trim(),t={id:'my-'+Date.now(),type:v('mt'),title:v('mn'),emoji:v('me')||'⭐️',text:v('mx'),start:v('ms'),hours:+v('mh'),items:v('mi')};if(!t.title||(t.type!='text'&&!t.start)||(t.type=='cycle'&&!(t.items&&t.hours>0)))return;C.myTiles.push(t);save();tile()}
+          function condText(t){if(!T)T=JSON.parse(App.list());return (t.tatari||[]).map(k=>{const x=T.find(u=>u.id==k.replace(/[*?]$/,'').replace(/-t1$/,''));return (x?x.n:k)+(k.endsWith('*')?'✨':k.endsWith('?')?'（両方）':'')}).join('・')}
+          function news(){D=null;page('📢 お知らせ',JSON.parse(App.news()).map(n=>`<details class="card" data-id="${esc(n.id)}" ontoggle="if(this.open)App.read(this.dataset.id)"><summary><b>${n.read?'':'🆕 '}${esc(n.title)} ${esc(n.date)}</b></summary><p style="white-space:pre-wrap">${esc(n.body)}</p>${(n.themes||[]).map(t=>`<p><b>${esc(t.name)}</b><br>条件：${esc(condText(t))}</p><img style="width:100%" src="${App.preview(JSON.stringify(t))}">`).join('')}</details>`).join('')||'お知らせはありません')}
+          function manual(){page('📖 説明書',[['ウィジェットの見方','上にタタ、中段に6つのタイルが出ます。「設定」でこの画面が開きます。'],['🐾 タタ選択','最大4体を固定できます。選ばなかった枠はランダムです。'],['💬 一言メッセージ','時間帯ごとに追加・編集できます。'],['🔗 ショートカット','表示できるのは3つまでです。'],['🧩 タイル選択','6個まで選べます。自分のタイルも作れます。'],['🎨 デザイン管理','自作が配信より優先です。一覧の上ほど優先されます。'],['⬆️ アプリの更新','更新があるとウィジェットに表示されます。更新ボタンを押して、インストールを許可してください。']].map(x=>`<div class="card"><b>${x[0]}</b><p>${x[1]}</p></div>`).join('')+'<p style="text-align:center">SpecialThanks：みゃ</p>')}
+          function upd(){D=null;const u=JSON.parse(App.update(true));page('⬆️ アプリの更新',`<div class="card">今のバージョン：${u.cur}<br>最新：${u.latest||'確認できませんでした'}</div>`+(u.latest>u.cur?'<button class="main" onclick="App.doUpdate()">更新する</button><small>ダウンロード後に出る画面で「インストール」を押してください。</small>':''))}
+          ({'#news':news,'#update':upd}[location.hash]||home)();
           </script>
           EOF
           sed -i 's/\bform()/themeForm()/g' app/src/main/assets/settings.html
@@ -126,6 +140,8 @@ jobs:
           <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
           <ImageView android:id="@+id/img" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
           <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:layout_gravity="bottom" android:layout_marginBottom="18dp" android:paddingLeft="8dp" android:paddingRight="8dp"><TextView android:id="@+id/b0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/><TextView android:id="@+id/b1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/><TextView android:id="@+id/b2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/><TextView android:id="@+id/b3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/><TextView android:id="@+id/b4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"/></LinearLayout>
+          <TextView android:id="@+id/upd" android:layout_width="match_parent" android:layout_height="120dp" android:layout_marginTop="40dp" android:visibility="gone"/>
+          <TextView android:id="@+id/nw" android:layout_width="76dp" android:layout_height="32dp" android:layout_gravity="top|right" android:layout_marginTop="6dp" android:layout_marginRight="76dp" android:visibility="gone"/>
           </FrameLayout>
           EOF
           mkdir -p app/src/main/java/com/monsaba/cocwidget
@@ -142,6 +158,7 @@ jobs:
           import android.graphics.*
           import android.net.Uri
           import android.os.Bundle
+          import android.view.View
           import android.widget.RemoteViews
           import java.io.File
           import java.net.HttpURLConnection
@@ -207,36 +224,23 @@ jobs:
           const val SITE = "https://monsaba.com"
           const val REPO = "https://raw.githubusercontent.com/tianzhongguanger54-debug/Clash-Of-Critters-widget-updater/main/images/"
 
-          fun fetch(context: Context, url: String): ByteArray? = try {
+          fun fetch(context: Context, url: String, maxAge: Long = Long.MAX_VALUE): ByteArray? {
             val file = File(context.cacheDir, Integer.toHexString(url.hashCode()))
-            if (file.exists()) file.readBytes() else {
+            if (file.exists() && System.currentTimeMillis() - file.lastModified() < maxAge) return file.readBytes()
+            return try {
               val c = URL(url).openConnection() as HttpURLConnection
               c.connectTimeout = 3000
               c.readTimeout = 4000
               c.setRequestProperty("User-Agent", "Mozilla/5.0")
               c.setRequestProperty("Referer", "$SITE/wiki/zukan")
               c.inputStream.use { it.readBytes() }.also { file.writeBytes(it) }
-            }
-          } catch (e: Exception) { null }
+            } catch (e: Exception) { if (file.exists()) file.readBytes() else null }
+          }
 
           fun image(context: Context, url: String?): Bitmap? =
             url?.let { fetch(context, it) }?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
 
           fun attr(tag: String, name: String) = Regex("""\s$name=["']([^"']*)["']""").find(tag)?.groupValues?.get(1)
-
-          fun tatari(context: Context, name: String, shiny: Boolean): Bitmap? {
-            val list = fetch(context, "$SITE/wiki/zukan")?.decodeToString() ?: return null
-            val card = Regex("""<a\b[^>]*>[\s\S]*?</a>""").findAll(list).map { it.value }
-              .firstOrNull { attr(it.substringBefore('>'), "data-jp") == name } ?: return null
-            var img = Regex("""<img\b[^>]*>""").find(card)?.value
-            if (shiny) {
-              val path = Regex("""tata/([A-Za-z0-9_-]+)""").find(card)?.groupValues?.get(1)
-              val page = path?.let { fetch(context, "$SITE/wiki/tata/$it")?.decodeToString() }
-              img = page?.let { p -> Regex("""<img\b[^>]*>""").findAll(p).map { it.value }.firstOrNull { attr(it, "alt") == "$name（ピカピカ）" } } ?: img
-            }
-            val src = img?.let { attr(it, "data-src") ?: attr(it, "src") } ?: return null
-            return image(context, URL(URL("$SITE/wiki/zukan"), src).toString())
-          }
 
           fun icons(context: Context, texts: List<String>): List<Bitmap?> {
             val events = mapOf(
@@ -264,6 +268,21 @@ jobs:
           fun hour() = Calendar.getInstance(JST).get(Calendar.HOUR_OF_DAY)
           fun band() = when (hour()) { in 6..9 -> 0; in 10..15 -> 1; in 16..18 -> 2; in 19..23 -> 3; else -> 4 }
 
+          fun tileValue(o: JSONObject): String {
+            if (o.optString("type") == "text") return o.optString("text")
+            val start = runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).apply { timeZone = JST }.parse(o.optString("start").replace(" ", "T"))!!.time }.getOrNull() ?: return "日時を確認"
+            val now = System.currentTimeMillis()
+            if (o.optString("type") == "countdown") {
+              val head = o.optString("text").let { if (it.isEmpty()) "" else it + "\n" }
+              return head + if (start > now) left(start - now) else "終了"
+            }
+            val list = o.optString("items").split("\n").filter { it.isNotBlank() }
+            val span = (o.optDouble("hours", 0.0) * 3600000).toLong()
+            if (list.isEmpty() || span <= 0) return "設定を確認"
+            val n = Math.floorDiv(now - start, span)
+            return list[Math.floorMod(n, list.size.toLong()).toInt()] + "\n切替まで " + left(start + (n + 1) * span - now)
+          }
+
           fun alert(): String? {
             val c = Calendar.getInstance(JST)
             val t = hour() * 60 + c.get(Calendar.MINUTE)
@@ -274,10 +293,7 @@ jobs:
             return listOf(1, 5, 13, 17, 21).firstOrNull { t in (it * 60 - 15) until it * 60 }?.let { "⚠️ゾンラ $it:00まで" }
           }
 
-          class Tata(val id: String, val name: String, val element: String, val shiny: Boolean)
-
-          fun cards(c: Context): List<String> = fetch(c, "$SITE/wiki/zukan")?.decodeToString()
-            ?.let { h -> Regex("""<a\b[^>]*>[\s\S]*?</a>""").findAll(h).map { it.value }.filter { "data-jp=" in it }.toList() } ?: emptyList()
+          class Tata(val id: String, val name: String, val element: String, val shiny: Boolean, val card: Card?)
 
           fun cfg(c: Context): JSONObject {
             val o = JSONObject(prefs(c).getString("cfg", "{}")!!)
@@ -285,6 +301,7 @@ jobs:
             if (!o.has("msgs")) o.put("msgs", JSONArray(MESSAGES.map { JSONArray(it.split("\n")) }))
             if (!o.has("links")) o.put("links", JSONArray((SHORTCUTS + listOf("攻略" to "$SITE/wiki/", "イベント" to "$SITE/wiki/guide"))
               .mapIndexed { i, l -> JSONObject().put("i", listOf("🧮", "📖", "🧰", "🗺️", "📅")[i]).put("n", l.first).put("u", l.second).put("on", i < 3) }))
+            if (!o.has("myTiles")) o.put("myTiles", JSONArray())
             if (!o.has("tiles")) o.put("tiles", JSONArray((0..5).toList()))
             return o
           }
@@ -294,11 +311,17 @@ jobs:
           fun four(c: Context): List<Tata> {
             val all = cards(c)
             val team = cfg(c).getJSONArray("team")
-            return (0..3).map { i ->
-              val key = if (i < team.length()) team.getString(i) else ""
-              val name = key.removeSuffix("*").ifEmpty { all.randomOrNull()?.let { attr(it, "data-jp") } ?: NAMES[i] }
-              val card = all.firstOrNull { attr(it, "data-jp") == name } ?: ""
-              Tata(attr(card, "data-slug") ?: "", name, attr(card, "data-el") ?: "", key.endsWith("*"))
+            val keys = (0..3).map { if (it < team.length()) team.getString(it) else "" }
+            val fixed = keys.map { it.removeSuffix("*") }
+            val others by lazy { zombies(c) }
+            val used = fixed.toMutableSet()
+            return keys.mapIndexed { i, key ->
+              val wanted = fixed[i]
+              val card = if (wanted.isEmpty()) all.filter { it.name !in used }.randomOrNull()
+                else all.firstOrNull { it.name == wanted } ?: others.firstOrNull { it.name == wanted }
+              val name = card?.name ?: wanted.ifEmpty { NAMES[i] }
+              used.add(name)
+              Tata(card?.id ?: "", name, card?.element ?: "", key.endsWith("*"), card)
             }
           }
 
@@ -331,48 +354,53 @@ jobs:
             val dark = Color.red(Color.parseColor(m)) * 0.299 + Color.green(Color.parseColor(m)) * 0.587 + Color.blue(Color.parseColor(m)) * 0.114 < 140
             val base = if (dark) "#000000" else "#ffffff"
             val card = JSONArray(listOf(mix(c1, base, 0.35f), mix(c2, base, 0.35f)))
-            return JSONObject().put("text", if (dark) "#FFFFFF" else "#30344D").put("sub", if (dark) "#E0E0F0" else "#555A70")
+            val result = JSONObject().put("text", if (dark) "#FFFFFF" else "#30344D").put("sub", if (dark) "#E0E0F0" else "#555A70")
               .put("badge", mix(m, "#000000", 0.35f)).put("widget", JSONArray(listOf(c1, c2))).put("cards", JSONArray(List(6) { card }))
+            t.optString("textColor").takeIf { hex.matches(it) }?.let { result.put("text", it).put("sub", it) }
+            return result
           }
 
-          fun pick(list: JSONArray?, team: List<Tata>): JSONObject? {
-            var best: JSONObject? = null
-            var score = 0
+          fun pick(list: JSONArray?, team: List<Tata>, skip: Set<String> = emptySet()): JSONObject? {
+            val old = Regex("-t1(?=[*?]?$)")
             for (i in 0 until (list?.length() ?: 0)) {
               val t = list!!.optJSONObject(i) ?: continue
+              if (t.optString("id") in skip) continue
               val ids = t.optJSONArray("tatari") ?: continue
-              val set = (0 until ids.length()).map { ids.getString(it) }.toSet()
+              val set = (0 until ids.length()).map { ids.getString(it).replace(old, "") }.toSet()
+              if (set.isEmpty()) continue
               val hits = team.count { it.id + "?" in set || it.id + (if (it.shiny) "*" else "") in set }
               val max = minOf(set.size, 4)
               val arr = t.optJSONArray("counts")
               val counts = (0 until (arr?.length() ?: 0)).map { arr!!.getInt(it) }.filter { it <= max }.ifEmpty { listOf(max) }
-              if (hits > score && hits in counts) { score = hits; best = t }
+              if (hits in counts) return t
             }
-            return best
+            return null
           }
 
-          fun theme(c: Context, team: List<Tata>): Theme {
+          fun theme(c: Context, team: List<Tata>, preview: JSONObject? = null): Theme {
             val p = JSONObject(c.assets.open("palettes.json").reader().readText())
             val el = team.map { it.element }.distinct().singleOrNull()
             val names = mapOf("火" to "灼熱の溶岩湖", "水" to "潮騒のビーチ", "草" to "木漏れ日草原", "岩" to "琥珀色の荒野", "雷" to "陽だまり雲海")
             val images = mapOf(
               "火" to "09659CF9-490C-4F19-ADA6-1C4D6763D5EA 3703E71C-2DCC-4F74-AE99-E9F9AFEDA380 C80EB9A6-0146-40AF-8B4A-97710B703558 683479ED-C3EA-4B11-9F00-E153A11F9358 85B55046-7A23-489B-9CA2-069931663A8E",
               "水" to "95F0AA1B-DA75-4BA2-9664-444BEA5C548F 5A80778A-0F95-47AA-AAD0-749B62871A89 2EAB8165-D430-4743-B3E7-259676D1B265 52CC8050-36DC-4024-8B2E-F733116710C5 91B4414C-7F3D-449C-BA2C-C7436985293A",
-              "草" to "392DBD16-C897-45EB-B609-1A0E86854186 0C09C9A1-D529-4D14-85BA-35BE2890D280 99575FF6-C0AC-4DB2-9542-8B6127ED7034 EED8D4FE-76E0-4C3D-8AA2-2698C9AAFC4A 146ED54A-901B-4141-A49E-50BBD76F4B93")
+              "草" to "392DBD16-C897-45EB-B609-1A0E86854186 0C09C9A1-D529-4D14-85BA-35BE2890D280 99575FF6-C0AC-4DB2-9542-8B6127ED7034 EED8D4FE-76E0-4C3D-8AA2-2698C9AAFC4A 146ED54A-901B-4141-A49E-50BBD76F4B93",
+              "岩" to "AA9337B6-4F55-4F1D-8BF3-1B7C575B0564 7B207C36-7F2A-40EC-BA06-3B690420E138 B2A8206E-15B2-44A8-BE19-A05FBCA87EC0 C9676A94-BC21-4C1F-ABB6-98EE1C13D2C9 0F30416A-58A2-4C8E-9021-9C71830CA7D7",
+              "雷" to "C3B96762-34F2-439E-8BBA-6FCE74F7EFA5 0BEAF308-4DD8-4017-8009-94FCE69B1AEE FED4473A-A056-4AE3-9A7A-0D4D99BA8EF3 7D12A05D-3435-4E90-AD14-2D3C2EB4B369 BAF7DA71-4A2C-4577-BFFA-0F1444348148")
             val camp = listOf("IMG_5776.png", "IMG_5779.png", "IMG_5780.png", "IMG_5775.png", "IMG_5781.jpeg")
             val time = p.getJSONArray("time").getJSONObject(band())
             val keys = listOf("morning", "day", "evening", "night", "midnight")
             var pal = p.getJSONObject("attr").optJSONObject(el ?: "")?.getJSONObject(keys[band()]) ?: time
             var name = names[el]?.let { "$it（${time.getString("name")}）" } ?: time.getString("campName")
             var url = images[el]?.let { REPO + it.split(" ")[band()] + ".jpeg" } ?: (REPO + camp[band()])
-            (pick(cfg(c).optJSONArray("themes"), team) ?: pick(config(c).optJSONArray("themes"), team))?.let {
+            (preview ?: pick(cfg(c).optJSONArray("themes"), team) ?: pick(config(c).optJSONArray("themes"), team, cfg(c).optJSONArray("themes").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it)?.optString("id") }.toSet() }))?.let {
               pal = custom(it)
               name = it.optString("name", "追加デザイン")
               url = it.optString("imageURL").ifEmpty { url }
             }
             return Theme(name, url, pal)
           }
-          fun render(c: Context, w: Float, h: Float): Bitmap {
+          fun render(c: Context, w: Float, h: Float, preview: JSONObject? = null): Bitmap {
             val k = minOf(2.5f, 1000f / w)
             val out = Bitmap.createBitmap((w * k).toInt(), (h * k).toInt(), Bitmap.Config.ARGB_8888)
             val g = Canvas(out)
@@ -381,7 +409,7 @@ jobs:
             val bold = Typeface.createFromAsset(c.assets, "bold.ttf")
             val heavy = Typeface.createFromAsset(c.assets, "heavy.ttf")
             val team = four(c)
-            val th = theme(c, team)
+            val th = theme(c, team, preview)
             val pal = th.pal
             fun col(key: String, i: Int = -1) = Color.parseColor(if (i < 0) pal.getString(key) else pal.getJSONArray(key).getString(i))
             fun card(n: Int, i: Int) = Color.parseColor(pal.getJSONArray("cards").getJSONArray(n).getString(i))
@@ -408,9 +436,15 @@ jobs:
             }
             box(RectF(0f, 0f, w, h), 24f, col("widget", 0), col("widget", 1))
             val warn = alert()
+            val news = preview == null && unread(c)
+            val update = if (preview == null) newer(c) else null
             if (warn != null) text(warn, 12f, 27f, 15f, w - 24, Color.rgb(200, 30, 40), heavy)
             else {
-              text("Clash Of Critters", 12f, 28f, 19f, w - 90, ink, heavy)
+              text("Clash Of Critters", 12f, 28f, 19f, if (news) w - 170 else w - 90, ink, heavy)
+              if (news) {
+                box(RectF(w - 150, 12f, w - 80, 32f), 8f, Color.rgb(230, 91, 40), Color.rgb(230, 91, 40))
+                text("お知らせ", w - 115, 26f, 11f, 64f, Color.WHITE, bold, Paint.Align.CENTER)
+              }
               text(SimpleDateFormat("M/d(E)", Locale.JAPAN).apply { timeZone = JST }.format(System.currentTimeMillis()), w - 12, 27f, 13f, 80f, ink, bold, Paint.Align.RIGHT)
             }
             val tileH = minOf(76f, h * 0.17f)
@@ -424,11 +458,12 @@ jobs:
               val bh = it.height * scale / 2
               g.drawBitmap(it, null, RectF(scene.centerX() - bw, scene.centerY() - bh, scene.centerX() + bw, scene.centerY() + bh), p)
             }
+            if (update == null) {
             val cw = scene.width() / 4
             val base = scene.bottom - 42
             team.forEachIndexed { i, t ->
               val mid = scene.left + cw * i + cw / 2
-              tatari(c, t.name, t.shiny)?.let {
+              t.card?.let { card -> tatari(c, card, t.shiny) }?.let {
                 val scale = minOf((cw - 4) / it.width, (base - scene.top - 24) / it.height)
                 g.drawBitmap(it, null, RectF(mid - it.width * scale / 2, base - it.height * scale, mid + it.width * scale / 2, base), p)
               }
@@ -448,23 +483,35 @@ jobs:
             badge(th.name, false, scene.top + 4)
             val list = cfg(c).getJSONArray("msgs").getJSONArray(band())
             if (list.length() > 0) badge(list.getString((0 until list.length()).random()), true, scene.bottom - 21)
+            } else {
+              g.restore()
+              val orange = Color.rgb(230, 91, 40)
+              box(scene, 18f, orange, orange)
+              text("更新してください！", scene.centerX(), scene.centerY(), 22f, scene.width() - 20, Color.WHITE, heavy, Paint.Align.CENTER)
+              text("ここをタップ", scene.centerX(), scene.centerY() + 28, 14f, scene.width() - 20, Color.WHITE, bold, Paint.Align.CENTER)
+            }
             val values = tiles(System.currentTimeMillis())
             val pics = icons(c, values)
             val tw = (w - 16 - 8) / 3
             val order = cfg(c).getJSONArray("tiles")
-            for (n in 0..5) {
-              val i = if (n < order.length()) order.getInt(n) else n
+            val remote = config(c).optJSONArray("tiles").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) } } +
+              cfg(c).getJSONArray("myTiles").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+              val ids = (0 until order.length()).map { order.getString(it) }.filter { key -> key.toIntOrNull() in 0..5 || remote.any { it.optString("id") == key } }
+              val picked = (ids + (0..5).map { it.toString() }).distinct().take(6)
+              for (n in 0..5) {
+              val i = picked[n].toIntOrNull() ?: -1
+              val e = remote.firstOrNull { it.optString("id") == picked[n] }
               val x = 8 + (tw + 4) * (n % 3)
               val y = tileTop + (tileH + 4) * (n / 3)
               box(RectF(x, y, x + tw, y + tileH), 14f, card(n, 1), card(n, 0))
-              pics[i]?.let {
+              (if (e == null) pics.getOrNull(i) else image(c, e.optString("imageURL").ifEmpty { null }).also { if (it == null) text(e.optString("emoji", "⭐️"), x + 19, y + tileH / 2 + 8, 22f, 30f, ink, bold, Paint.Align.CENTER) })?.let {
                 val src = trim(it)
                 val f = 30f / maxOf(src.width(), src.height())
                 val cx = x + 19
                 val cy = y + tileH / 2
                 g.drawBitmap(it, src, RectF(cx - src.width() * f / 2, cy - src.height() * f / 2, cx + src.width() * f / 2, cy + src.height() * f / 2), p)
               }
-              val lines = values[i].split("\n").let { if (i == 4) it.dropLast(1) else it }
+              val lines = (if (e == null) values[i] else e.optString("title", "タイル") + "\n" + tileValue(e)).split("\n").let { if (i == 4) it.dropLast(1) else it }
                 .flatMap { it.replace("まで あと", "まで あと\n").replace("・", "・\n").split("\n") }
               val step = minOf(13f, (tileH - 6) / lines.size)
               lines.forEachIndexed { j, line ->
@@ -509,6 +556,13 @@ jobs:
                       val link = Intent(Intent.ACTION_VIEW, Uri.parse(l.getString("u")))
                       v.setOnClickPendingIntent(b, PendingIntent.getActivity(c, b, link, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                     }
+                    fun open(code: Int, page: String) = PendingIntent.getActivity(c, code,
+                      Intent(c, MainActivity::class.java).putExtra("page", page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                    v.setViewVisibility(R.id.upd, if (newer(c) != null) View.VISIBLE else View.GONE)
+                    v.setOnClickPendingIntent(R.id.upd, open(20, "update"))
+                    v.setViewVisibility(R.id.nw, if (unread(c) && alert() == null) View.VISIBLE else View.GONE)
+                    v.setOnClickPendingIntent(R.id.nw, open(21, "news"))
                     m.updateAppWidget(id, v)
                   }
                   val next = (System.currentTimeMillis() / 900000 + 1) * 900000
@@ -535,23 +589,49 @@ jobs:
           import org.json.JSONObject
 
           class MainActivity : Activity() {
+            private lateinit var web: WebView
+
             override fun onCreate(state: Bundle?) {
               super.onCreate(state)
-              val web = WebView(this)
+              web = WebView(this)
               web.settings.javaScriptEnabled = true
               web.addJavascriptInterface(this, "App")
-              web.loadUrl("file:///android_asset/settings.html")
+              show(intent)
               setContentView(web)
+            }
+
+            override fun onNewIntent(next: Intent) {
+              super.onNewIntent(next)
+              show(next)
+            }
+
+            private fun show(i: Intent) {
+              web.loadUrl("about:blank")
+              web.loadUrl("file:///android_asset/settings.html#" + (i.getStringExtra("page") ?: ""))
             }
 
             @JavascriptInterface fun load(): String = cfg(this).toString()
 
-            @JavascriptInterface fun list(): String = JSONArray(cards(this).map { c ->
-              val img = Regex("""<img\b[^>]*>""").find(c)?.value ?: ""
-              JSONObject().put("id", attr(c, "data-slug")).put("n", attr(c, "data-jp")).put("e", attr(c, "data-el"))
-                .put("t", "T" + (Regex("[1-4]").find(attr(c, "data-unit") ?: "")?.value ?: ""))
-                .put("img", URL(URL("$SITE/wiki/zukan"), attr(img, "data-src") ?: attr(img, "src") ?: "").toString())
+            @JavascriptInterface fun list(): String = JSONArray((cards(this) + zombies(this)).map {
+              JSONObject().put("id", it.id).put("n", it.name).put("e", it.element).put("t", it.stage).put("img", it.img).put("z", it.zombie)
             }).toString()
+
+            @JavascriptInterface fun news(): String = syncNews(this).toString()
+            @JavascriptInterface fun read(id: String) {
+              markRead(this, id)
+              sendBroadcast(Intent(this, CocWidget::class.java).setAction("refresh"))
+            }
+            @JavascriptInterface fun update(force: Boolean): String = JSONObject()
+              .put("cur", current(this)).put("latest", latest(this, force)?.first ?: 0).toString()
+            @JavascriptInterface fun doUpdate() {
+              Thread {
+                try {
+                  install(this, latest(this, true)!!.second)
+                } catch (e: Exception) {
+                  runOnUiThread { Toast.makeText(this, "ダウンロードできませんでした", Toast.LENGTH_LONG).show() }
+                }
+              }.start()
+            }
 
           @JavascriptInterface fun remote(): String = config(this).toString()
             @JavascriptInterface fun images(): String = try {
@@ -561,6 +641,11 @@ jobs:
                 .filter { Regex("(?i)[.](png|jpe?g|webp|gif)$").containsMatchIn(it) }
                 .map { p -> RAW + p.split("/").joinToString("/") { android.net.Uri.encode(it) } }).toString()
             } catch (e: Exception) { "[]" }
+            @JavascriptInterface fun preview(json: String): String = try {
+              val out = java.io.ByteArrayOutputStream()
+              render(this, 360f, 400f, JSONObject(json)).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+              "data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+            } catch (e: Exception) { "" }
             @JavascriptInterface fun copy(text: String) {
               getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("", text))
               runOnUiThread { Toast.makeText(this, "コピーしました", Toast.LENGTH_SHORT).show() }
@@ -574,6 +659,174 @@ jobs:
           EOF
 
           mkdir -p app/src/main/res/drawable-nodpi app/src/main/res/mipmap-anydpi-v26
+          cat > app/src/main/java/com/monsaba/cocwidget/Extra.kt <<'EOF'
+          package com.monsaba.cocwidget
+
+          import android.app.PendingIntent
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageInstaller
+          import android.graphics.Bitmap
+          import android.os.Build
+          import android.widget.Toast
+          import java.net.URL
+          import java.text.SimpleDateFormat
+          import java.util.Locale
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          const val HOURS6 = 6 * 3600000L
+
+          class Card(val id: String, val path: String, val name: String, val element: String, val stage: String, val img: String, val zombie: Boolean = false)
+
+          var parsed: Pair<Int, List<Card>>? = null
+
+          fun absolute(src: String) = if (src.isEmpty()) "" else URL(URL("$SITE/wiki/zukan"), src).toString()
+
+          fun cards(c: Context): List<Card> {
+            val html = fetch(c, "$SITE/wiki/zukan", HOURS6)?.decodeToString() ?: return emptyList()
+            parsed?.let { if (it.first == html.hashCode()) return it.second }
+            val link = Regex("""<a\b[^>]*href="/wiki/tata/([^"]+)"[^>]*>[\s\S]*?</a>""")
+            val info = Regex("""^(.+?)\s+(T[1-4])\s+(水|火|草|岩|雷)""")
+            val img = Regex("""<img\b[^>]*>""")
+            val list = link.findAll(html).mapNotNull { m ->
+              val tag = m.value.substringBefore('>')
+              val found = info.find(attr(tag, "aria-label") ?: "") ?: return@mapNotNull null
+              val src = img.find(m.value)?.value?.let { attr(it, "src") } ?: return@mapNotNull null
+              val path = m.groupValues[1].removeSuffix(".html")
+              val (name, stage, element) = found.destructured
+              Card(path.removeSuffix("-t1"), path, name, element, stage, absolute(src))
+            }.distinctBy { it.id }.toList()
+            parsed = html.hashCode() to list
+            return list
+          }
+
+          // 名前,属性,英語名,ボス,画像番号
+          const val ZOMBIE_DATA = "ふつうゾンビ,無,Ordinary,0,1101;Psycho Zobo,無,Psycho,0,;釣りバカゾンビ,水,Fisherman,0,1103;マッチゾンビ,火,Matchstick,0,1104;八百屋ゾンビ,草,Plant,0,1105;シャベルゾンビ,岩,Miner,0,1106;ロックゾンビ,雷,Rocker,0,1107;枯れ草ゾンビ,草,Tumbleweed,0,1108;カウボーイゾンビ,岩,Cowboy,0,1110;ドアゾンビ,水,Junker,0,1111;大家ゾンビ,火,Landlady,0,1112;看護師ゾンビ,雷,Nurse,0,1113;点滴ゾンビ,水,Patient,0,1114;バーニングゾンビ,火,Firehead,0,1115;転職ゾンビ,草,Clerk,0,1116;ピッケルゾンビ,岩,Digger,0,1117;スケートゾンビ,雷,Hockey,0,1118;Hanger-On Zobo,草,Hanger-On,0,;散弾銃ゾンビ,草,Shotgun,0,1120;レンガゾンビ,岩,Brick,0,1121;バッテリーゾンビ,雷,Battery,0,1122;火打石ゾンビ,火,Kindling,0,1123;ホーンゾンビ,水,Bugler,0,1124;ナイフゾンビ,雷,Dagger,0,;登山ゾンビ,岩,Trekker,0,;ケミストゾンビ,草,Chemist,0,;ドラム缶ゾンビ,火,Barrel,0,;サーフゾンビ,水,Surfer,0,;雷拳ゾンビ,雷,Arc-Punch,0,;噛みつきゾンビ,岩,Ripper,0,;パチンコゾンビ,草,Slingshot,0,;爆弾ゾンビ,火,Bombard,0,;水鉄砲ゾンビ,水,Spritz,0,;キャディーゾンビ,雷,Retriever,0,;奴隷ゾンビ,岩,Laborer,0,;イバラゾンビ,草,Thorn,0,;ウェイターゾンビ,火,Waitress,0,;カーリングゾンビ,水,Curling,0,;爆走ゾンビ,火,Biker,0,;葉っぱゾンビ,草,Bush,0,;幽霊ゾンビ,水,Genie,0,;標識ゾンビ,雷,Sign,0,;補修ゾンビ,岩,Welder,0,;Wヘッドゾンビ,無,Two-Headed,1,;怪魚ゾンビ,水,Goonch,1,2002;スターゾンビ,雷,Popstar,1,2003;タイヤゾンビ,岩,Roadhog,1,2004;酔っ払いゾンビ,火,Tipsy,1,2005;社長ゾンビ,草,Manager,1,2006;電撃ゾンビ,雷,Shocker,1,;シャーマンゾンビ,草,Shaman,1,;ワームゾンビ,岩,Sandworm,1,;火山ゾンビ,火,Volcano,1,;イエティゾンビ,水,Yeti,1,;ピエロゾンビ,雷,Clown,1,;船乗りゾンビ,水,Sailor,1,;クライムゾンビ,岩,Climber,1,;ガーデンゾンビ,草,Garden,1,;溶鉱炉ゾンビ,火,Forge,1,;騎士ゾンビ,草,Knight,1,;ファラオゾンビ,岩,Pharaoh,1,;船長ゾンビ,火,Captain,1,;水鉄砲ゾンビ,水,Hydro,1,;レーザーゾンビ,雷,Laser,1,;魚銛ゾンビ,水,Harpoon,1,;ゴルフゾンビ,雷,Golf,1,;石像ゾンビ,岩,Totem,1,;ビッグプラントゾンビ,草,Botanical,1,;シェフゾンビ,火,Chef,1,;フロストゾンビ,水,Brainfreeze,1,;重機ゾンビ,雷,Driver,1,;鉱主ゾンビ,岩,Baron,1,;草車ゾンビ,草,Tire,1,;ハンマーゾンビ,火,Hammer,1,"
+
+          fun zombies(c: Context): List<Card> {
+            val html = fetch(c, "$SITE/wiki/zobo", HOURS6)?.decodeToString() ?: ""
+            val tags = Regex("""<img\b[^>]*>""").findAll(html).map { it.value }.toList()
+            val used = mutableSetOf<Int>()
+            return ZOMBIE_DATA.split(";").map { row ->
+              val (jp, element, en, boss, no) = row.split(",")
+              val names = listOf(jp, "$en Zobo", "$jp$en Zobo")
+              val i = tags.indices.firstOrNull { it !in used && attr(tags[it], "alt")?.trim() in names }
+              var src = i?.let { used.add(it); attr(tags[it], "src") } ?: ""
+              val number = no.ifEmpty { if (en == "Psycho") "1102" else if (en == "Hanger-On") "1119" else "" }
+              if (src.isEmpty() && number.isNotEmpty()) src = "$SITE/assets/ui-a011/$number.webp"
+              val id = "zombie-" + no.ifEmpty { en.lowercase() }
+              Card(id, id, jp, element, if (boss == "1") "ボス" else "ノーマル", absolute(src), true)
+            }
+          }
+
+          fun tatari(c: Context, card: Card, shiny: Boolean): Bitmap? {
+            var src = card.img
+            if (shiny && !card.zombie) {
+              val page = fetch(c, "$SITE/wiki/tata/${card.path}", HOURS6)?.decodeToString() ?: ""
+              Regex("""<img\b[^>]*>""").findAll(page).map { it.value }
+                .firstOrNull { attr(it, "alt") == "${card.name}（ピカピカ）" }
+                ?.let { attr(it, "src") }?.let { src = absolute(it) }
+            }
+            return image(c, src.ifEmpty { null })
+          }
+
+          fun array(s: String?) = JSONArray(s ?: "[]")
+
+          @Synchronized
+          fun syncNews(c: Context): JSONArray {
+            val p = prefs(c)
+            val edit = p.edit()
+            val fresh = mutableListOf<JSONObject>()
+            val seen = p.getStringSet("seen", emptySet())!!.toMutableSet()
+            val code = array(c.assets.open("news.json").reader().readText())
+            for (i in 0 until code.length()) {
+              val n = code.getJSONObject(i)
+              if (seen.add(n.getString("id"))) fresh.add(n)
+            }
+            val remote = config(c)
+            val date = SimpleDateFormat("M/d", Locale.JAPAN).apply { timeZone = JST }.format(System.currentTimeMillis())
+            fun added(key: String, title: String) {
+              val list = remote.optJSONArray(key) ?: return
+              val all = (0 until list.length()).mapNotNull { list.optJSONObject(it) }
+              val known = p.getStringSet("known_$key", null)
+              val diff = if (known == null) emptyList() else all.filter { it.optString("id") !in known }
+              if (diff.isNotEmpty()) {
+                val o = JSONObject().put("id", "$key-${System.currentTimeMillis()}").put("date", date).put("title", title)
+                  .put("body", diff.joinToString("\n") { "・" + it.optString("name", it.optString("title")) })
+                if (key == "themes") o.put("themes", JSONArray(diff))
+                fresh.add(o)
+              }
+              edit.putStringSet("known_$key", (known ?: emptySet()) + all.map { it.optString("id") })
+            }
+            added("themes", "新デザインのお知らせ")
+            added("tiles", "新タイルのお知らせ")
+            val old = array(p.getString("news", null))
+            val items = JSONArray((fresh + (0 until old.length()).map { old.getJSONObject(it) }).take(20))
+            edit.putStringSet("seen", seen).putString("news", items.toString()).apply()
+            return items
+          }
+
+          fun unread(c: Context): Boolean {
+            val a = syncNews(c)
+            return (0 until a.length()).any { !a.getJSONObject(it).optBoolean("read") }
+          }
+
+          @Synchronized
+          fun markRead(c: Context, id: String) {
+            val a = array(prefs(c).getString("news", null))
+            for (i in 0 until a.length()) if (a.getJSONObject(i).optString("id") == id) a.getJSONObject(i).put("read", true)
+            prefs(c).edit().putString("news", a.toString()).apply()
+          }
+
+          const val RELEASE = "https://api.github.com/repos/tianzhongguanger54-debug/zikkenn/releases/latest"
+
+          @Suppress("DEPRECATION")
+          fun current(c: Context): Int = c.packageManager.getPackageInfo(c.packageName, 0).versionCode
+
+          fun latest(c: Context, force: Boolean): Pair<Int, String>? = runCatching {
+            val o = JSONObject(fetch(c, RELEASE, if (force) 0L else 3600000L)!!.decodeToString())
+            val number = o.getString("tag_name").removePrefix("v").toInt()
+            val a = o.getJSONArray("assets")
+            val apk = (0 until a.length()).map { a.getJSONObject(it) }.first { it.getString("name") == "CoCWidget.apk" }
+            number to apk.getString("browser_download_url")
+          }.getOrNull()
+
+          fun newer(c: Context): Pair<Int, String>? = latest(c, false)?.takeIf { it.first > current(c) }
+
+          fun install(c: Context, url: String) {
+            val installer = c.packageManager.packageInstaller
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            params.setAppPackageName(c.packageName)
+            val id = installer.createSession(params)
+            installer.openSession(id).use { session ->
+              URL(url).openStream().use { input ->
+                session.openWrite("apk", 0, -1).use { out ->
+                  input.copyTo(out)
+                  session.fsync(out)
+                }
+              }
+              val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+              session.commit(PendingIntent.getBroadcast(c, id, Intent(c, UpdateReceiver::class.java), flags).intentSender)
+            }
+          }
+
+          class UpdateReceiver : BroadcastReceiver() {
+            @Suppress("DEPRECATION")
+            override fun onReceive(c: Context, intent: Intent) {
+              val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
+              if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+              } else if (status != PackageInstaller.STATUS_SUCCESS) {
+                Toast.makeText(c, "更新できませんでした", Toast.LENGTH_LONG).show()
+              }
+            }
+          }
+          EOF
+          cat > app/src/main/assets/news.json <<'EOF'
+          [{"id": "android-2026-12-24", "date": "12/24", "title": "更新のお知らせ", "body": "・新しい図鑑に対応\n・ゾンビ、お知らせ、説明書を追加\n・アプリ内で更新できるようになりました"}]
+          EOF
           base64 -d > app/src/main/res/drawable-nodpi/icon_fg.png <<'EOF'
           iVBORw0KGgoAAAANSUhEUgAAAbAAAAGwCAMAAAD/kMAYAAABgFBMVEX///////7+///+/v7+/f39
           /v79/f79/f39/P38/f39/fz+/Pz9/Pz8/Pz9/Pv39PH524P303n90WP90WL9z2L90GH9z2H8z2H9
@@ -1125,82 +1378,6 @@ jobs:
             <background android:drawable="@android:color/white"/>
             <foreground android:drawable="@drawable/icon_fg"/>
           </adaptive-icon>
-          EOF
-      - name: Patch preview
-        run: |
-          python3 - <<'EOF'
-          import re
-          def patch(path, pattern, new):
-              s = open(path, encoding='utf-8').read()
-              s, n = re.subn(pattern, lambda m: new, s, count=1)
-              assert n == 1, pattern
-              open(path, 'w', encoding='utf-8').write(s)
-
-          d = 'app/src/main/java/com/monsaba/cocwidget/'
-          w = d + 'CocWidget.kt'
-          patch(w, r'fun theme\(c: Context, team: List<Tata>\)', 'fun theme(c: Context, team: List<Tata>, preview: JSONObject? = null)')
-          patch(w, r'\(pick\(cfg\(c\)', '(preview ?: pick(cfg(c)')
-          patch(w, r'fun render\(c: Context, w: Float, h: Float\)', 'fun render(c: Context, w: Float, h: Float, preview: JSONObject? = null)')
-          patch(w, r'theme\(c, team\)\n', 'theme(c, team, preview)\n')
-
-          patch(d + 'MainActivity.kt', r'@JavascriptInterface fun copy\(', '''@JavascriptInterface fun preview(json: String): String = try {
-              val out = java.io.ByteArrayOutputStream()
-              render(this, 360f, 400f, JSONObject(json)).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
-              "data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
-            } catch (e: Exception) { "" }
-            @JavascriptInterface fun copy(''')
-
-          h = 'app/src/main/assets/settings.html'
-          patch(h, r"プレビュー<div class=\"card\".*?通常の背景画像'\}</div>", 'プレビュー<div id="pv">読み込み中…</div>')
-          patch(h, r'function (themeForm|form)\(\)\{', '''function themeForm(){setTimeout(()=>{const p=document.getElementById('pv');if(p&&D)p.innerHTML='<img style="width:100%" src="'+App.preview(JSON.stringify(D))+'">'},50);''')
-          EOF
-      - name: Patch tier and tiles
-        run: |
-          python3 - <<'EOF'
-          import re
-          def patch(path, pattern, new):
-              s = open(path, encoding='utf-8').read()
-              s, n = re.subn(pattern, lambda m: new, s, count=1)
-              assert n == 1, pattern
-              open(path, 'w', encoding='utf-8').write(s)
-
-          d = 'app/src/main/java/com/monsaba/cocwidget/'
-          w = d + 'CocWidget.kt'
-          patch(d + 'MainActivity.kt', r'\.put\("t", "T" \+ .*\)\)', r'''.put("t", Regex("^[0-9]+-([1-4])$").find((attr(c, "data-unit") ?: "").trim())?.let { "T" + it.groupValues[1] } ?: "")''')
-
-          patch(w, r'fun alert\(\)', r'''fun tileValue(o: JSONObject): String {
-            if (o.optString("type") == "text") return o.optString("text")
-            val start = runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).apply { timeZone = JST }.parse(o.optString("start").replace(" ", "T"))!!.time }.getOrNull() ?: return "日時を確認"
-            val now = System.currentTimeMillis()
-            if (o.optString("type") == "countdown") {
-              val head = o.optString("text").let { if (it.isEmpty()) "" else it + "\n" }
-              return head + if (start > now) left(start - now) else "終了"
-            }
-            val list = o.optString("items").split("\n").filter { it.isNotBlank() }
-            val span = (o.optDouble("hours", 0.0) * 3600000).toLong()
-            if (list.isEmpty() || span <= 0) return "設定を確認"
-            val n = Math.floorDiv(now - start, span)
-            return list[Math.floorMod(n, list.size.toLong()).toInt()] + "\n切替まで " + left(start + (n + 1) * span - now)
-          }
-
-          fun alert()''')
-
-          patch(w, r'for \(n in 0\.\.5\) \{', r'''val remote = config(c).optJSONArray("tiles").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) } }
-              val ids = (0 until order.length()).map { order.getString(it) }.filter { key -> key.toIntOrNull() in 0..5 || remote.any { it.optString("id") == key } }
-              val picked = (ids + (0..5).map { it.toString() }).distinct().take(6)
-              for (n in 0..5) {''')
-          patch(w, r'val i = if \(n < order\.length\(\)\) order\.getInt\(n\) else n', r'''val i = picked[n].toIntOrNull() ?: -1
-              val e = remote.firstOrNull { it.optString("id") == picked[n] }''')
-          patch(w, r'pics\[i\]\?\.let \{', r'''(if (e == null) pics.getOrNull(i) else image(c, e.optString("imageURL").ifEmpty { null }).also { if (it == null) text(e.optString("emoji", "⭐️"), x + 19, y + tileH / 2 + 8, 22f, 30f, ink, bold, Paint.Align.CENTER) })?.let {''')
-          patch(w, r'values\[i\]\.split\("\\n"\)', r'''(if (e == null) values[i] else e.optString("title", "タイル") + "\n" + tileValue(e)).split("\n")''')
-
-          patch('app/src/main/assets/settings.html', r'home\(\);\n</script>', r'''const remoteTiles=()=>JSON.parse(App.remote()).tiles||[];
-          function allTiles(){return TILES.map((n,i)=>[i,n]).concat(remoteTiles().map(t=>[t.id,(t.emoji||'⭐️')+' '+(t.title||'タイル')]))}
-          function tile(){page('🧩 タイル選択',`<small>6個まで。選び直すときは先に外してね。</small><div class="card">${allTiles().map((x,n)=>{const k=C.tiles.indexOf(x[0]);return `<div class="row"><span>${esc(x[1])}</span><button onclick="order(${n})">${k<0?'選ぶ':(k+1)+'番目 ✓'}</button></div>`}).join('')}</div><button class="main" onclick="fill()">タイルを保存</button>`)}
-          function order(n){const all=allTiles(),id=all[n][0];C.tiles=C.tiles.filter(v=>all.some(x=>x[0]===v));const k=C.tiles.indexOf(id);if(k>=0)C.tiles.splice(k,1);else if(C.tiles.length<6)C.tiles.push(id);tile()}
-          function fill(){TILES.forEach((x,i)=>{if(C.tiles.length<6&&!C.tiles.includes(i))C.tiles.push(i)});save();tile()}
-          home();
-          </script>''')
           EOF
       - name: Build signed APK
         env:
