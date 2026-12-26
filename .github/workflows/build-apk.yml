@@ -91,14 +91,14 @@ jobs:
           </style><header><small style="color:#ddd">MONSABA WIDGET CUSTOMIZE</small><h1>Clash Of Critters</h1>ウィジェット設定</header><main id="m"></main><script>
           const C=JSON.parse(App.load()),$=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
           let Z=false,D=null,IM=null,T=null,el='すべて',st='すべて',q='',pg=0,band=0;
-          const TILES=['メイン','課金','ゾンビラッシュ','今週のバフ','ボスラリー','メイン（予定）'];
+          const TILES=['メイン','課金','ゾンビラッシュ','今週のバフ','ボスラリー','メイン（予定）','お知らせ（自動表示）'];
           const save=()=>App.save(JSON.stringify(C));
           const page=(title,h)=>{$('m').innerHTML='<button onclick="home()">← 設定トップへ</button><h2>'+title+'</h2>'+h};
           function home(){D=null;const u=JSON.parse(App.update(false));$('m').innerHTML=(u.latest>u.cur?'<button class="main" onclick="upd()">更新があります！ここをタップ</button>':'')+'<h2>設定メニュー</h2><div class="grid">'+[['tata','🐾','タタ選択'],['msg','💬','一言メッセージ'],['link','🔗','ショートカット管理'],['tile','🧩','タイル選択'],['design','🎨','デザイン管理'],['news','📢','お知らせ'],['manual','📖','説明書'],['upd','⬆️','アプリの更新']].map(x=>`<div class="card" onclick="${x[0]}()"><h1>${x[1]}</h1><b>${x[2]}</b></div>`).join('')+'</div>'}
-          function tata(){if(!T)T=JSON.parse(App.list());if(D)return cond();page('🐾 タタ選択',`<small>タップするたびに 普通✓ → ピカピカ✨ → 解除</small><div class="card"><b>固定するタタリ ${C.team.length} / 4体</b><br><small>${C.team.map(k=>esc(k.replace('*','✨'))).join('・')}</small><br><button onclick="C.team=[];tata()">選択をすべて解除</button></div><div class="card"><input placeholder="タタリ名で検索…" value="${esc(q)}" onchange="q=this.value;pg=0;grid()"><div id="f"></div></div><div id="g"></div>`);grid()}
+          function tata(){if(!T)T=JSON.parse(App.list());if(D)return cond();page('🐾 タタ選択',`<small>タタをタップして見た目を選んでね</small><div class="card"><b>固定するタタリ ${C.team.length} / 4体</b><br><small>${C.team.map(k=>esc(mk(k.slice(base(k).length))+base(k))).join('・')}</small><br><button onclick="C.team=[];tata()">選択をすべて解除</button></div><div class="card"><input placeholder="タタリ名で検索…" value="${esc(q)}" onchange="q=this.value;pg=0;grid()"><div id="f"></div></div><div id="g"></div>`);grid()}
           function grid(){const chips=(a,cur,v)=>a.map(x=>`<button class="${x==cur?'on':''}" onclick="${v}='${x}';pg=0;grid()">${x}</button>`).join('');$('f').innerHTML='属性<br>'+chips(['すべて','水','火','草','岩','雷'].concat(Z?['無']:[]),el,'el')+'<br>'+(Z?'区分':'進化段階')+'<br>'+chips(Z?['すべて','ノーマル','ボス']:['すべて','T1','T2','T3','T4'],st,'st')+`<button onclick="Z=!Z;el=st='すべて';pg=0;grid()">${Z?'タタ':'ゾンビ'}</button>`;
           const a=T.filter(t=>t.z==Z&&(el=='すべて'||t.e==el)&&(st=='すべて'||t.t==st)&&t.n.includes(q)),n=Math.max(1,Math.ceil(a.length/12));pg=Math.min(Math.max(pg,0),n-1);
-          $('g').innerHTML='<div class="grid three">'+a.slice(pg*12,pg*12+12).map(t=>{const L=D?D.tatari:C.team,k=D?t.id:t.n,b=L.includes(k+'?'),s=L.includes(k+'*'),on=b||s||L.includes(k);return `<div class="card ${on?'sel':''}" data-n="${esc(t.n)}" onclick="choose(this.dataset.n)"><img src="${esc(t.img)}"><br><b>${esc(t.n)}${b?' 両方':s?'✨':on?' ✓':''}</b><br><small>${t.e}・${t.t}</small></div>`}).join('')+`</div><div class="row"><button onclick="pg--;grid()">前へ</button><span style="text-align:center">${pg+1} / ${n} ページ・${a.length}体</span><button onclick="pg++;grid()">次へ</button></div><button class="main" onclick="D?themeForm():save()">${D?'条件を決定':'タタ選択を保存'}</button>`}
+          $('g').innerHTML='<div class="grid three">'+a.slice(pg*12,pg*12+12).map(t=>{const L=D?D.tatari:C.team,k=D?t.id:t.n,ms=L.filter(x=>base(x)==k),on=ms.length>0;return `<div class="card ${on?'sel':''}" data-n="${esc(t.n)}" onclick="choose(this.dataset.n)"><img src="${esc(t.img)}"><br><b>${esc(t.n)}${on?' ✓ '+ms.map(x=>mk(x.slice(k.length))).join(''):''}</b><br><small>${t.e}・${t.t}</small></div>`}).join('')+`</div><div class="row"><button onclick="pg--;grid()">前へ</button><span style="text-align:center">${pg+1} / ${n} ページ・${a.length}体</span><button onclick="pg++;grid()">次へ</button></div><button class="main" onclick="D?themeForm():save()">${D?'条件を決定':'タタ選択を保存'}</button>`}
           function pick(n){const i=C.team.findIndex(k=>k.replace('*','')==n);if(i<0){if(C.team.length<4)C.team.push(n)}else if(C.team[i]==n&&!(T.find(t=>t.n==n)||{}).z)C.team[i]=n+'*';else C.team.splice(i,1);const y=scrollY;tata();scrollTo(0,y)}
           function msg(){const a=C.msgs[band];page('💬 一言メッセージ',`<div class="card"><select onchange="band=+this.value;msg()">${['朝（6:00〜10:00）','昼（10:00〜16:00）','夕方（16:00〜19:00）','夜（19:00〜24:00）','深夜（0:00〜6:00）'].map((x,i)=>`<option value="${i}" ${i==band?'selected':''}>${x}</option>`).join('')}</select>${a.map((x,i)=>`<div class="row"><span>${esc(x)}</span><button onclick="edit(${i})">編集</button><button onclick="C.msgs[band].splice(${i},1);save();msg()">削除</button></div>`).join('')}<input id="new" placeholder="追加する文章を入力…"><button class="main" onclick="if($('new').value.trim()){C.msgs[band].push($('new').value.trim());save();msg()}">メッセージを追加</button></div>`)}
           function edit(i){const r=document.querySelectorAll('.row')[i];r.innerHTML=`<input value="${esc(C.msgs[band][i])}"><button>OK</button>`;r.lastChild.onclick=()=>{C.msgs[band][i]=r.firstChild.value;save();msg()}}
@@ -110,7 +110,7 @@ jobs:
           function tile(){page('🧩 タイル選択',`<small>タップした順に並びます。足りない分は標準タイルが入ります。</small><div class="card">${TILES.map((x,i)=>{const k=C.tiles.indexOf(i);return `<div class="row"><span>${x}</span><button onclick="order(${i})">${k<0?'選ぶ':(k+1)+'番目 ✓'}</button></div>`}).join('')}</div><button class="main" onclick="fill()">タイルを保存</button>`)}
           function order(i){const k=C.tiles.indexOf(i);k<0?C.tiles.push(i):C.tiles.splice(k,1);tile()}
           function fill(){TILES.forEach((x,i)=>{if(!C.tiles.includes(i))C.tiles.push(i)});save();tile()}
-          function cond(){$('m').innerHTML=`<button onclick="themeForm()">← デザインに戻る</button><h2>条件のタタリ</h2><small>普通✓ → ピカピカ✨ → 両方 → 解除</small><div class="card"><input placeholder="タタリ名で検索…" value="${esc(q)}" onchange="q=this.value;pg=0;grid()"><div id="f"></div></div><div id="g"></div>`;grid()}
+          function cond(){$('m').innerHTML=`<button onclick="themeForm()">← デザインに戻る</button><h2>条件のタタリ</h2><small>タタをタップして見た目を選んでね（複数選べます）</small><div class="card"><input placeholder="タタリ名で検索…" value="${esc(q)}" onchange="q=this.value;pg=0;grid()"><div id="f"></div></div><div id="g"></div>`;grid()}
           function choose(n){if(!D)return pick(n);const id=T.find(t=>t.n==n).id,L=D.tatari,i=L.findIndex(k=>k.replace(/[*?]$/,'')==id);if(i<0)L.push(id);else if(L[i]==id&&!(T.find(t=>t.n==n)||{}).z)L[i]=id+'*';else if(L[i]==id+'*')L[i]=id+'?';else L.splice(i,1);const y=scrollY;cond();scrollTo(0,y)}
           function design(){D=null;C.themes=C.themes||[];page('🎨 デザイン管理',`<div class="card">${C.themes.map((t,i)=>`<div class="row"><span>${esc(t.name)}</span><button onclick="up(${i})">↑</button><button onclick="D=JSON.parse(JSON.stringify(C.themes[${i}]));themeForm()">編集</button><button onclick="C.themes.splice(${i},1);save();design()">削除</button></div>`).join('')||'追加デザインはまだありません'}</div><button class="main" onclick="D={id:'theme-'+Date.now(),name:'',color1:'#d5f0f1',color2:'#cde8d7',imageURL:'',tatari:[],counts:[]};themeForm()">新しいデザインを追加</button><button class="main" onclick="App.copy(JSON.stringify({themes:C.themes,tiles:JSON.parse(App.remote()).tiles||[]},null,2))">配信用JSONをコピー</button><button onclick="gallery(false)">配布画像一覧</button><h3>GitHubで配信中</h3><div class="card">${(JSON.parse(App.remote()).themes||[]).map(t=>`<div class="row"><span>${esc(t.name||'追加デザイン')}</span></div>`).join('')||'なし'}</div>`)}
           const SW=['#d5f0f1','#cde8d7','#fce5d6','#e8ddf5','#f5c7a8','#bde8e8','#20264d','#392c60'];
@@ -125,10 +125,21 @@ jobs:
           function up(i){if(i>0){[C.themes[i-1],C.themes[i]]=[C.themes[i],C.themes[i-1]];save();design()}}
           function mine(){return `<div class="card"><b>自分のタイルを作る</b><select id="mt"><option value="text">文字</option><option value="countdown">カウントダウン</option><option value="cycle">順番に切り替え</option></select><input id="mn" placeholder="タイトル"><input id="me" placeholder="絵文字（空欄は⭐️）"><input id="mx" placeholder="文章（文字・カウントダウン用）">日時<input id="ms" type="datetime-local">何時間ごと<input id="mh" type="number" value="24"><textarea id="mi" rows="3" style="width:100%" placeholder="切り替える内容（1行に1つ）"></textarea><button class="main" onclick="addTile()">タイルを追加</button>${C.myTiles.map((t,i)=>`<div class="row"><span>${esc(t.title)}</span><button onclick="C.myTiles.splice(${i},1);save();tile()">削除</button></div>`).join('')}</div>`}
           function addTile(){const v=k=>$(k).value.trim(),t={id:'my-'+Date.now(),type:v('mt'),title:v('mn'),emoji:v('me')||'⭐️',text:v('mx'),start:v('ms'),hours:+v('mh'),items:v('mi')};if(!t.title||(t.type!='text'&&!t.start)||(t.type=='cycle'&&!(t.items&&t.hours>0)))return;C.myTiles.push(t);save();tile()}
-          function condText(t){if(!T)T=JSON.parse(App.list());return (t.tatari||[]).map(k=>{const x=T.find(u=>u.id==k.replace(/[*?]$/,'').replace(/-t1$/,''));return (x?x.n:k)+(k.endsWith('*')?'✨':k.endsWith('?')?'（両方）':'')}).join('・')}
+          function condText(t){if(!T)T=JSON.parse(App.list());return (t.tatari||[]).map(k=>{const x=T.find(u=>u.id==base(k).replace(/-t1$/,''));return (x?x.n:base(k))+mk(k.slice(base(k).length))}).join('・')}
           function news(){D=null;page('📢 お知らせ',JSON.parse(App.news()).map(n=>`<details class="card" data-id="${esc(n.id)}" ontoggle="if(this.open)App.read(this.dataset.id)"><summary><b>${n.read?'':'🆕 '}${esc(n.title)} ${esc(n.date)}</b></summary><p style="white-space:pre-wrap">${esc(n.body)}</p>${(n.themes||[]).map(t=>`<p><b>${esc(t.name)}</b><br>条件：${esc(condText(t))}</p><img style="width:100%" src="${App.preview(JSON.stringify(t))}">`).join('')}</details>`).join('')||'お知らせはありません')}
           function manual(){page('📖 説明書',[['ウィジェットの見方','上にタタ、中段に6つのタイルが出ます。「設定」でこの画面が開きます。'],['🐾 タタ選択','最大4体を固定できます。選ばなかった枠はランダムです。'],['💬 一言メッセージ','時間帯ごとに追加・編集できます。'],['🔗 ショートカット','表示できるのは3つまでです。'],['🧩 タイル選択','6個まで選べます。自分のタイルも作れます。'],['🎨 デザイン管理','自作が配信より優先です。一覧の上ほど優先されます。'],['⬆️ アプリの更新','更新があるとウィジェットに表示されます。更新ボタンを押して、インストールを許可してください。']].map(x=>`<div class="card"><b>${x[0]}</b><p>${x[1]}</p></div>`).join('')+'<p style="text-align:center">SpecialThanks：みゃ</p>')}
           function upd(){D=null;const u=JSON.parse(App.update(true));page('⬆️ アプリの更新',`<div class="card">今のバージョン：${u.cur}<br>最新：${u.latest||'確認できませんでした'}</div>`+(u.latest>u.cur?'<button class="main" onclick="App.doUpdate()">更新する</button><small>ダウンロード後に出る画面で「インストール」を押してください。</small>':''))}
+          const base=k=>k.replace(/(\*|\?|#\d+)$/,'');
+          const mk=m=>m=='*'?'✨':m=='?'?'（両方）':m.startsWith('#')?'🌈'+(+m.slice(1)<5?+m.slice(1)+1:'★'+(+m.slice(1)-4)):'';
+          var P=null;
+          function choose(n){const t=T.find(t=>t.n==n),id=D?t.id:t.n,L=D?D.tatari:C.team;const p=P={t,id,v:null,msg:'',sel:L.filter(k=>base(k)==id).flatMap(k=>{const m=k.slice(id.length);return m=='?'?['','*']:[m]})};popup();setTimeout(()=>{p.v=JSON.parse(App.looks(t.id));if(P==p)popup()},50)}
+          function popup(){let o=$('ov');if(!o){o=document.createElement('div');o.id='ov';o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:99';document.body.appendChild(o)}
+          const name=m=>m==''?'通常':m=='*'?'ピカピカ✨':mk(m);
+          o.innerHTML=`<div class="card" style="width:100%;max-height:85vh;overflow:auto"><b>${esc(P.t.n)}</b><small> ${D?'複数選べます':'1つ選んでね'}</small>${P.v?'<div class="grid three">'+P.v.map(x=>`<div class="card ${P.sel.includes(x[0])?'sel':''}" data-m="${x[0]}" onclick="mark(this.dataset.m)"><img style="width:100%" src="${esc(x[1])}" data-alt="${esc(x[2]||'')}" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}"><br><small>${name(x[0])}</small></div>`).join('')+'</div>':'<p>読み込み中…</p>'}<small>${P.msg}</small><button class="main" onclick="decide()">決定</button><button onclick="shut()">キャンセル</button></div>`}
+          function mark(m){const i=P.sel.indexOf(m);if(i>=0)P.sel.splice(i,1);else if(D)P.sel.push(m);else P.sel=[m];P.msg='';popup()}
+          function shut(){$('ov').remove();P=null}
+          function decide(){if(!P.v)return;const L=D?D.tatari:C.team,i=L.findIndex(k=>base(k)==P.id);if(!D&&i<0&&P.sel.length&&L.length>=4){P.msg='固定できるのは4体までだよ';return popup()}
+          const rest=L.filter(k=>base(k)!=P.id);rest.splice(i<0?rest.length:i,0,...P.sel.map(m=>P.id+m));L.length=0;L.push(...rest);shut();const y=scrollY;D?cond():tata();scrollTo(0,y)}
           ({'#news':news,'#update':upd}[location.hash]||home)();
           </script>
           EOF
@@ -268,6 +279,22 @@ jobs:
           fun hour() = Calendar.getInstance(JST).get(Calendar.HOUR_OF_DAY)
           fun band() = when (hour()) { in 6..9 -> 0; in 10..15 -> 1; in 16..18 -> 2; in 19..23 -> 3; else -> 4 }
 
+          // 終了が近いタイルと未読のお知らせは赤くする
+          fun highlight(i: Int, now: Long, unreadNews: Boolean): Boolean {
+            val main = 3 * DAY - Math.floorMod(now - jst(2026, 12, 14, 9), 3 * DAY)
+            val paid = 3 * DAY - Math.floorMod(now - jst(2026, 12, 15, 9), 3 * DAY)
+            val rush = 3 * 3600000L - Math.floorMod(now - jst(2026, 12, 14, 2), 4 * 3600000L)
+            val boss = Math.floorMod(now - jst(2026, 12, 2, 8), DAY) < 3600000L
+            return when (i) {
+              0 -> main <= 3600000L
+              1 -> paid <= 3600000L
+              2 -> rush in 1..1800000L
+              4 -> boss
+              6 -> unreadNews
+              else -> false
+            }
+          }
+
           fun tileValue(o: JSONObject): String {
             if (o.optString("type") == "text") return o.optString("text")
             val start = runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).apply { timeZone = JST }.parse(o.optString("start").replace(" ", "T"))!!.time }.getOrNull() ?: return "日時を確認"
@@ -293,7 +320,7 @@ jobs:
             return listOf(1, 5, 13, 17, 21).firstOrNull { t in (it * 60 - 15) until it * 60 }?.let { "⚠️ゾンラ $it:00まで" }
           }
 
-          class Tata(val id: String, val name: String, val element: String, val shiny: Boolean, val card: Card?)
+          class Tata(val id: String, val name: String, val element: String, val mark: String, val card: Card?)
 
           fun cfg(c: Context): JSONObject {
             val o = JSONObject(prefs(c).getString("cfg", "{}")!!)
@@ -312,7 +339,8 @@ jobs:
             val all = cards(c)
             val team = cfg(c).getJSONArray("team")
             val keys = (0..3).map { if (it < team.length()) team.getString(it) else "" }
-            val fixed = keys.map { it.removeSuffix("*") }
+            val suffix = Regex("""(\*|#\d+|\?)$""")
+            val fixed = keys.map { it.replace(suffix, "") }
             val others by lazy { zombies(c) }
             val used = fixed.toMutableSet()
             return keys.mapIndexed { i, key ->
@@ -321,7 +349,7 @@ jobs:
                 else all.firstOrNull { it.name == wanted } ?: others.firstOrNull { it.name == wanted }
               val name = card?.name ?: wanted.ifEmpty { NAMES[i] }
               used.add(name)
-              Tata(card?.id ?: "", name, card?.element ?: "", key.endsWith("*"), card)
+              Tata(card?.id ?: "", name, card?.element ?: "", suffix.find(key)?.value ?: "", card)
             }
           }
 
@@ -361,15 +389,15 @@ jobs:
           }
 
           fun pick(list: JSONArray?, team: List<Tata>, skip: Set<String> = emptySet()): JSONObject? {
-            val old = Regex("-t1(?=[*?]?$)")
+            val old = Regex("""-t1(?=(\*|\?|#\d+)?$)""")
             for (i in 0 until (list?.length() ?: 0)) {
               val t = list!!.optJSONObject(i) ?: continue
               if (t.optString("id") in skip) continue
               val ids = t.optJSONArray("tatari") ?: continue
               val set = (0 until ids.length()).map { ids.getString(it).replace(old, "") }.toSet()
               if (set.isEmpty()) continue
-              val hits = team.count { it.id + "?" in set || it.id + (if (it.shiny) "*" else "") in set }
-              val max = minOf(set.size, 4)
+              val hits = team.count { ((it.mark == "" || it.mark == "*") && it.id + "?" in set) || it.id + it.mark in set }
+              val max = minOf(set.map { it.replace(Regex("""(\*|#\d+|\?)$"""), "") }.distinct().size, 4)
               val arr = t.optJSONArray("counts")
               val counts = (0 until (arr?.length() ?: 0)).map { arr!!.getInt(it) }.filter { it <= max }.ifEmpty { listOf(max) }
               if (hits in counts) return t
@@ -463,13 +491,13 @@ jobs:
             val base = scene.bottom - 42
             team.forEachIndexed { i, t ->
               val mid = scene.left + cw * i + cw / 2
-              t.card?.let { card -> tatari(c, card, t.shiny) }?.let {
+              t.card?.let { card -> tatari(c, card, t.mark) }?.let {
                 val scale = minOf((cw - 4) / it.width, (base - scene.top - 24) / it.height)
                 g.drawBitmap(it, null, RectF(mid - it.width * scale / 2, base - it.height * scale, mid + it.width * scale / 2, base), p)
               }
               val r = RectF(mid - cw / 2 + 3, base + 1, mid + cw / 2 - 3, base + 19)
               box(r, 7f, shade, shade)
-              text((if (t.shiny) "✨" else "") + t.name, mid, r.bottom - 5, 10f, r.width() - 6, Color.WHITE, bold, Paint.Align.CENTER)
+              text((if (t.mark == "*") "✨" else if (t.mark.startsWith("#")) "🌈" else "") + t.name, mid, r.bottom - 5, 10f, r.width() - 6, Color.WHITE, bold, Paint.Align.CENTER)
             }
             g.restore()
             fun badge(s: String, right: Boolean, y: Float) {
@@ -496,14 +524,19 @@ jobs:
             val order = cfg(c).getJSONArray("tiles")
             val remote = config(c).optJSONArray("tiles").let { a -> (0 until (a?.length() ?: 0)).mapNotNull { a!!.optJSONObject(it) } } +
               cfg(c).getJSONArray("myTiles").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
-              val ids = (0 until order.length()).map { order.getString(it) }.filter { key -> key.toIntOrNull() in 0..5 || remote.any { it.optString("id") == key } }
-              val picked = (ids + (0..5).map { it.toString() }).distinct().take(6)
+              val ids = (0 until order.length()).map { order.getString(it) }.filter { key -> key.toIntOrNull() in 0..6 || remote.any { it.optString("id") == key } }
+              val picked = (ids + (0..5).map { it.toString() }).distinct().take(6).toMutableList()
+              val latestNews = syncNews(c).let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { !it.optBoolean("read") } }
+              if (latestNews != null && "6" !in picked) picked[5] = "6"
               for (n in 0..5) {
               val i = picked[n].toIntOrNull() ?: -1
               val e = remote.firstOrNull { it.optString("id") == picked[n] }
               val x = 8 + (tw + 4) * (n % 3)
               val y = tileTop + (tileH + 4) * (n / 3)
-              box(RectF(x, y, x + tw, y + tileH), 14f, card(n, 1), card(n, 0))
+              val hot = e == null && highlight(i, System.currentTimeMillis(), latestNews != null)
+              val red = Color.rgb(192, 0, 0)
+              box(RectF(x, y, x + tw, y + tileH), 14f, if (hot) Color.rgb(255, 196, 196) else card(n, 1), if (hot) Color.rgb(255, 225, 225) else card(n, 0))
+              if (i == 6) text("📢", x + 19, y + tileH / 2 + 8, 22f, 30f, ink, bold, Paint.Align.CENTER)
               (if (e == null) pics.getOrNull(i) else image(c, e.optString("imageURL").ifEmpty { null }).also { if (it == null) text(e.optString("emoji", "⭐️"), x + 19, y + tileH / 2 + 8, 22f, 30f, ink, bold, Paint.Align.CENTER) })?.let {
                 val src = trim(it)
                 val f = 30f / maxOf(src.width(), src.height())
@@ -511,11 +544,11 @@ jobs:
                 val cy = y + tileH / 2
                 g.drawBitmap(it, src, RectF(cx - src.width() * f / 2, cy - src.height() * f / 2, cx + src.width() * f / 2, cy + src.height() * f / 2), p)
               }
-              val lines = (if (e == null) values[i] else e.optString("title", "タイル") + "\n" + tileValue(e)).split("\n").let { if (i == 4) it.dropLast(1) else it }
+              val lines = (if (i == 6) "お知らせ\n" + (latestNews?.let { it.optString("title").replace("のお知らせ", "") + "\n" + it.optString("date") } ?: "新着なし") else if (e == null) values[i] else e.optString("title", "タイル") + "\n" + tileValue(e)).split("\n").let { if (i == 4) it.dropLast(1) else it }
                 .flatMap { it.replace("まで あと", "まで あと\n").replace("・", "・\n").split("\n") }
               val step = minOf(13f, (tileH - 6) / lines.size)
               lines.forEachIndexed { j, line ->
-                text(line, x + 37, y + tileH / 2 - (lines.size - 1) * step / 2 + j * step + 4, minOf(11f, step), tw - 40, if (j == 0) col("sub") else ink)
+                text(line, x + 37, y + tileH / 2 - (lines.size - 1) * step / 2 + j * step + 4, minOf(11f, step), tw - 40, if (hot) red else if (j == 0) col("sub") else ink)
               }
             }
             val bw = (w - 16) / 5
@@ -615,6 +648,11 @@ jobs:
             @JavascriptInterface fun list(): String = JSONArray((cards(this) + zombies(this)).map {
               JSONObject().put("id", it.id).put("n", it.name).put("e", it.element).put("t", it.stage).put("img", it.img).put("z", it.zombie)
             }).toString()
+
+            @JavascriptInterface fun looks(id: String): String {
+              val card = (cards(this) + zombies(this)).firstOrNull { it.id == id } ?: return "[]"
+              return JSONArray(variants(this, card).map { JSONArray(listOf(it.key) + it.value) }).toString()
+            }
 
             @JavascriptInterface fun news(): String = syncNews(this).toString()
             @JavascriptInterface fun read(id: String) {
@@ -721,15 +759,48 @@ jobs:
             }
           }
 
-          fun tatari(c: Context, card: Card, shiny: Boolean): Bitmap? {
-            var src = card.img
-            if (shiny && !card.zombie) {
-              val page = fetch(c, "$SITE/wiki/tata/${card.path}", HOURS6)?.decodeToString() ?: ""
-              Regex("""<img\b[^>]*>""").findAll(page).map { it.value }
-                .firstOrNull { attr(it, "alt") == "${card.name}（ピカピカ）" }
-                ?.let { attr(it, "src") }?.let { src = absolute(it) }
+          const val SPARKLE = "https://raw.githubusercontent.com/tianzhongguanger54-debug/Clash-Of-Critters-widget-updater/main/Sparkle%20colors"
+
+          // タタのページに入っているデータから、このタタの分を取り出す
+          fun unitData(c: Context, card: Card): JSONObject? {
+            val page = fetch(c, "$SITE/wiki/tata/${card.path}", HOURS6)?.decodeToString() ?: return null
+            val start = listOf(card.id, card.path).map { page.indexOf("{\"slug\":\"$it\",\"id\":") }
+              .firstOrNull { it >= 0 } ?: return null
+            var depth = 0
+            var quoted = false
+            var i = start
+            while (i < page.length) {
+              val ch = page[i]
+              if (quoted) {
+                if (ch == '\\') i++ else if (ch == '"') quoted = false
+              } else if (ch == '"') quoted = true
+              else if (ch == '{') depth++
+              else if (ch == '}' && --depth == 0) return runCatching { JSONObject(page.substring(start, i + 1)) }.getOrNull()
+              i++
             }
-            return image(c, src.ifEmpty { null })
+            return null
+          }
+
+          // "" = 通常、"*" = ピカピカ、"#0"〜 = 虹色
+          fun variants(c: Context, card: Card): Map<String, List<String>> {
+            val result = linkedMapOf("" to listOf(card.img))
+            if (card.zombie) return result
+            val data = unitData(c, card) ?: return result
+            fun url(file: String) = absolute("/assets/tata26/$file")
+            data.optJSONObject("media")?.optJSONArray("glitter")?.optString(0)?.takeIf { it.isNotEmpty() }?.let { result["*"] = listOf(url(it)) }
+            val looks = data.optJSONArray("looks")
+            for (i in 0 until (looks?.length() ?: 0)) {
+              looks!!.optJSONArray(i)?.optString(0)?.takeIf { it.isNotEmpty() }?.let {
+                // 虹色はGitHubの「Sparkle colors」を優先し、無い時はサイトの画像
+                result["#$i"] = listOf("$SPARKLE/${card.id}-${i + 1}.png", url(it))
+              }
+            }
+            return result
+          }
+
+          fun tatari(c: Context, card: Card, mark: String): Bitmap? {
+            val found = if (mark.isEmpty()) null else variants(c, card)[mark]?.firstNotNullOfOrNull { image(c, it) }
+            return found ?: image(c, card.img.ifEmpty { null })
           }
 
           fun array(s: String?) = JSONArray(s ?: "[]")
@@ -825,7 +896,7 @@ jobs:
           }
           EOF
           cat > app/src/main/assets/news.json <<'EOF'
-          [{"id": "android-2026-12-24", "date": "12/24", "title": "更新のお知らせ", "body": "・新しい図鑑に対応\n・ゾンビ、お知らせ、説明書を追加\n・アプリ内で更新できるようになりました"}]
+          [{"id": "android-2026-12-27", "date": "12/27", "title": "更新のお知らせ", "body": "・虹色の画像をiPhone版と同じものに変更\n・お知らせタイルを追加\n・終了が近いタイルを赤く表示"}, {"id": "android-2026-12-25", "date": "12/25", "title": "更新のお知らせ", "body": "・新しい図鑑に対応\n・ピカピカと虹色を選べる画面を追加\n・ゾンビ、お知らせ、説明書を追加\n・アプリ内で更新できるようになりました"}]
           EOF
           base64 -d > app/src/main/res/drawable-nodpi/icon_fg.png <<'EOF'
           iVBORw0KGgoAAAANSUhEUgAAAbAAAAGwCAMAAAD/kMAYAAABgFBMVEX///////7+///+/v7+/f39
